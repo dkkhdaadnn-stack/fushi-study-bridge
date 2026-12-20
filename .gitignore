@@ -1,0 +1,36 @@
+# --- Build artifacts ---
+**/bin/
+**/obj/
+.vs/
+*.user
+TestResults/
+.packages/
+**/node_modules/
+
+# --- Local test / smoke scratch directories ---
+bridge/.test-tmp/
+bridge/.smoke-data/
+bridge/publish/**/bin/
+bridge/publish/**/obj/
+tests/joint/.tmp/
+tests/joint/.tmp-*/
+*.test-tmp/
+
+# --- Local runtime data / secrets: never commit ---
+settings.json
+bridge.log
+*.bak
+*.invalid-*.bak
+env.local
+.env
+
+# --- Large release binaries: attach them to GitHub Releases instead ---
+bridge/publish/FushiStudyBridge.exe
+dist/*.zip
+dist/SHA256SUMS.txt
+
+# --- OS / editor ---
+Thumbs.db
+Desktop.ini
+*.swp
+*.tmp

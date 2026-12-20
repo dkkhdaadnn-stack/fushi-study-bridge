@@ -1,0 +1,64 @@
+name: Bug report
+description: 报告一个可复现的问题（请勿粘贴 token、字幕正文或未脱敏日志）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **隐私提醒**：请勿粘贴配对 token、`settings.json`、未脱敏的日志、字幕正文、账号信息或含个人路径的截图。日志中只保留报错附近的脱敏片段。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: Release 版本或 commit（例如 v0.1.0）
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: 涉及组件
+      options:
+        - 托盘助手（bridge）
+        - 浏览器扩展（extension）
+        - 安装 / 发布包
+        - 文档 / 其它
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: Windows 版本、Edge 版本、Fushi 版本（若相关）
+      placeholder: Windows 11 x64 / Edge 159 / Fushi 3.4.2
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 可附脱敏后的报错/气泡文字、日志片段（不含字幕正文/token）
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过现有 Issue，并阅读了 README 的已知限制与排障
+          required: true
+        - label: 以上内容不包含 token、字幕正文、账号信息或未脱敏的个人路径
+          required: true

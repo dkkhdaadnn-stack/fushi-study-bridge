@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <RootNamespace>FushiStudyBridge.Tests</RootNamespace>
+    <AssemblyName>FushiStudyBridge.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FushiStudyBridge.Core\FushiStudyBridge.Core.csproj" />
+    <!-- 仅用于保证 fake CLI 在测试前一起构建；测试通过相对路径定位它的 exe。 -->
+    <ProjectReference Include="..\FakeFushiCli\FakeFushiCli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

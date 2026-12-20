@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fushi Study Bridge</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup" aria-label="Fushi Study Bridge">
+    <header class="hero">
+      <div class="brand">
+        <img class="brand-icon" src="../assets/icons/icon48.png" width="40" height="40" alt="">
+        <div class="brand-text">
+          <h1>Fushi Study Bridge</h1>
+          <p class="brand-sub">浮世学习桥 · <span id="version">v0.1.0</span></p>
+        </div>
+      </div>
+      <span id="statusPill" class="pill pill-unconfigured" role="status" aria-live="polite">
+        <span class="pill-dot" aria-hidden="true"></span>
+        <span id="statusLabel">尚未配置</span>
+      </span>
+    </header>
+
+    <section class="card connection-card" aria-labelledby="connectionTitle">
+      <h2 id="connectionTitle" class="sr-only">连接状态</h2>
+      <p id="connectionDetail" class="connection-detail">正在读取扩展状态…</p>
+      <p id="bridgeUrl" class="url-line" title="配对地址（令牌已隐藏）"></p>
+      <dl class="meta-grid">
+        <div class="meta-item">
+          <dt>待处理</dt>
+          <dd id="pendingCount">0</dd>
+        </div>
+        <div class="meta-item">
+          <dt>桌面助手</dt>
+          <dd id="serverInfo">—</dd>
+        </div>
+        <div class="meta-item">
+          <dt>最近结果</dt>
+          <dd id="lastResult">—</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section id="setupHint" class="notice notice-info" hidden>
+      <p>还没有配对。请先在设置里粘贴托盘助手复制的配对地址。</p>
+      <button id="setupButton" class="btn btn-small btn-primary" type="button">去设置</button>
+    </section>
+
+    <section id="taskCard" class="card task-card" aria-labelledby="taskTitle" hidden>
+      <div class="task-head">
+        <h2 id="taskTitle">正在处理</h2>
+        <span id="taskPhase" class="phase">准备中</span>
+      </div>
+      <p id="taskPreview" class="task-preview"></p>
+      <p id="queueInfo" class="queue-info" hidden></p>
+    </section>
+
+    <section id="errorCard" class="notice notice-error" role="alert" hidden>
+      <div class="error-head">
+        <strong>最近错误</strong>
+        <time id="errorTime"></time>
+        <button id="clearError" class="link-button" type="button">清除</button>
+      </div>
+      <p id="errorText" class="error-text"></p>
+    </section>
+
+    <section class="actions" aria-label="快捷操作">
+      <button id="openDeepSeek" class="btn btn-primary btn-wide" type="button">打开 DeepSeek</button>
+      <button id="reconnect" class="btn btn-ghost" type="button">重新连接</button>
+      <button id="openOptions" class="btn btn-ghost" type="button">设置</button>
+    </section>
+
+    <section class="usage" aria-labelledby="usageTitle">
+      <h2 id="usageTitle">怎么用</h2>
+      <ol>
+        <li>启动托盘助手，复制配对地址并在「设置」保存。</li>
+        <li>在 DeepSeek 标签页登录（扩展不会读取密码或 Cookie）。</li>
+        <li>播放学习内容时按热键，提示词会填入输入框并自动发送。</li>
+      </ol>
+    </section>
+
+    <footer class="footer">
+      仅通过本机回环 WebSocket 通信 · 不会自动发送任何内容，除非收到热键提示词
+    </footer>
+  </main>
+  <script src="../src/shared/constants.js"></script>
+  <script src="../src/shared/status.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

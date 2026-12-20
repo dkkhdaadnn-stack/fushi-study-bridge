@@ -1,0 +1,6 @@
+2026-12-20 12:02:59.957 [INFO] ===== 启动 Fushi Study Bridge 0.1.0（dataDir=C:\path\to\fushi-study-bridge\bridge\.smoke-data\hotkey-conflict）=====
+2026-12-20 12:03:00.037 [INFO] 已加载设置 C:\path\to\fushi-study-bridge\bridge\.smoke-data\hotkey-conflict\settings.json（port=62944, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
+2026-12-20 12:03:00.119 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F9（hotkey（带上下文））。
+2026-12-20 12:03:00.119 [WARN] 注册热键 Ctrl+Alt+Shift+F9（hotkeyCurrent（仅当前句））失败：该组合键已被其他程序占用。仍可通过托盘菜单触发。 [err=1409]
+2026-12-20 12:03:00.119 [WARN] 注册热键 Ctrl+Alt+Shift+F9（hotkeyCurrent（仅当前句））失败：该组合键已被其他程序占用。仍可通过托盘菜单触发。
+2026-12-20 12:03:00.129 [INFO] WebSocket 服务已监听 ws://127.0.0.1:62944/ws（仅回环，token 已启用）。

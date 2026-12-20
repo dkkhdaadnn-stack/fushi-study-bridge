@@ -1,0 +1,10 @@
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+.test-tmp/
+.smoke-data/
+# 只忽略测试/调试产物；publish/ 是交付目录，需要保留。
+publish/**/bin/
+publish/**/obj/

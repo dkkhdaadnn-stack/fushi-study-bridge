@@ -1,0 +1,559 @@
+# Fushi Study Bridge — Windows 托盘助手与核心库
+
+看 Fushi 视频时按一次全局热键，把当前外挂字幕（可选前后各 N 条）整理成中文日语精读提示词，
+通过本机回环 WebSocket 交给 DeepSeek 浏览器扩展自动填入；扩展未连接时把完整提示词复制到剪贴板并气泡提示。
+
+- 通信契约：[`../docs/protocol.md`](../docs/protocol.md)
+- 架构与安全边界：[`../docs/architecture.md`](../docs/architecture.md)
+- 合规与隐私边界：[`../docs/compliance.md`](../docs/compliance.md)
+- 本目录只做只读 Fushi 访问；不写 Fushi 安装目录 / `shujuku` / `fushi.db` / 字幕文件 / Fushi 设置，
+  不启动额外 Fushi，不写注册表 Run，不常驻开机，不安装服务。
+
+---
+
+## 1. 交付物
+
+| 路径 | 说明 |
+|---|---|
+| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，137,046,135 字节），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
+| `src/FushiStudyBridge.Core/` | 核心类库（net6.0，无第三方 NuGet 依赖）：设置、CLI 发现/读取、字幕解析/上下文、Prompt、热键解析、WebSocket 服务、Orchestrator、日志 |
+| `src/FushiStudyBridge.App/` | WinForms 托盘应用（net6.0-windows）：NotifyIcon、菜单、全局热键、剪贴板、气泡、单实例 |
+| `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（95 个用例，含 2 个可选实况测试） |
+| `tests/FakeFushiCli/` | 测试用假 `fushi_cli`（环境变量切换成功/各类失败/超时/参数回显） |
+| `tests/smoke.ps1` | 对**发布产物**的端到端冒烟脚本（Windows PowerShell 5.1+） |
+| `tests/test-results.txt` | 最终测试输出（`--live`，95 passed / 0 failed） |
+| `tests/smoke-results.txt` | 发布产物冒烟输出（ALL CHECKS PASSED） |
+| `tests/smoke-bridge.log` | 冒烟时应用写出的真实日志（已核对不含字幕原文/token） |
+| `tests/smoke-hotkey-conflict.log` | 冒烟第 10 步“重复热键 → 1409 警告但不崩溃”的真实日志 |
+
+> `publish/FushiStudyBridge.exe` 约 131 MiB，超过 GitHub 普通 Git 的 100 MiB 单文件限制：它不随源码仓库提交，请从 [Release](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/latest) 下载，或按下面的“构建与发布”在本地生成。
+
+---
+
+## 2. 环境要求
+
+- Windows 10/11 x64（使用 WinForms + `RegisterHotKey` P/Invoke；`publish` 为 win-x64）。
+- 构建：**.NET SDK 6.0.4xx**（本机 6.0.428）。项目 `TargetFramework` 为 `net6.0` / `net6.0-windows`，不使用 net8+，不依赖任何第三方 NuGet 包。
+- 运行：自包含发布不需要目标机安装 .NET 6；若改用框架依赖发布，需要 .NET 6 Desktop Runtime。
+- Fushi 已安装且正在运行、已打开带字幕的视频（`fushi_cli.exe` 可在安装目录下；例如 `C:\Fushi\fushi_cli.exe`，实际路径因安装位置而异，也可在设置里手动填写）。
+- 浏览器扩展使用 [`../extension/`](../extension/)（协议见 `docs/protocol.md`）。
+
+---
+
+## 3. 构建与发布
+
+```powershell
+cd C:\path\to\fushi-study-bridge\bridge
+
+# 构建（Core + App + 测试 + FakeFushiCli）
+dotnet build FushiStudyBridge.sln -c Release
+
+# 自包含单文件发布（本次成功；会从 NuGet 下载 .NET 6 runtime pack）
+dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -r win-x64 `
+  --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:DebugType=None -p:DebugSymbols=false -o publish
+```
+
+本次结果：
+
+- `dotnet build -c Release`：**0 个警告，0 个错误**。
+- 自包含单文件发布：**成功**，`publish\FushiStudyBridge.exe`（约 130.7 MiB），只需分发这一个文件。
+  - 发布时 NuGet 连通正常，runtime pack 下载成功，因此**没有退回**框架依赖发布。
+  - 若在离线环境 runtime pack 不可用，可退回框架依赖发布（目标机需安装 .NET 6 Desktop Runtime）：
+    ```powershell
+    dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -r win-x64 `
+      --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish\framework-dependent
+    ```
+- `publish/` 下只有 `FushiStudyBridge.exe`（`PublishSingleFile` + `IncludeNativeLibrariesForSelfExtract`）。
+
+> 单文件发布首次启动会把 native 库自解压到 `%TEMP%\.net\...`。受限环境可用标准环境变量
+> `DOTNET_BUNDLE_EXTRACT_BASE_DIR` 改到可写目录（普通桌面无需设置）。
+
+---
+
+## 4. 运行
+
+双击 `publish\FushiStudyBridge.exe`。无控制台窗口；托盘出现“蓝底金环 + 白色 F”图标。
+第一次启动会生成设置文件、在通知区域显示启动提示（默认热键与配对方式）。
+
+- 默认数据目录：`%LOCALAPPDATA%\FushiStudyBridge\`
+  - `settings.json`（UTF-8 无 BOM）
+  - `logs\bridge.log`、滚动文件 `logs\bridge.log.1`
+- 隔离 / 便携运行（优先级：`--data-dir` > 环境变量 > 默认目录）：
+  ```powershell
+  FushiStudyBridge.exe --data-dir "D:\some\isolated-dir"
+  FushiStudyBridge.exe --data-dir=D:\some\isolated-dir
+  $env:FUSHI_STUDY_BRIDGE_DATA_DIR = "D:\some\isolated-dir"; FushiStudyBridge.exe
+  ```
+- **单实例**：每个数据目录一个 `Local\FushiStudyBridge-<hash>` Mutex（不同数据目录可并行，便于隔离测试）。
+  同目录重复启动会提示“已在运行”并退出。
+- 不自动开机、不写 `Run` 注册表项、不创建计划任务/服务；退出时注销热键并停止本地服务。
+
+### 4.1 托盘菜单
+
+| 菜单项 | 行为 |
+|---|---|
+| 顶部状态头（不可点） | 应用图标 + `Fushi Study Bridge` + 版本号；`● 已连接扩展` / `● 等待扩展连接` / `● 服务未启动 · 请查看日志`；tooltip 同步显示 `已连接扩展` / `等待扩展连接` |
+| 发送当前字幕（带上下文） | 默认 `Ctrl+Alt+G`；`includeContext=false` 时实际只发当前句（`mode=current`） |
+| 仅当前句 | 默认 `Ctrl+Alt+Shift+G`；不读字幕文件、不带上下文 |
+| 复制配对地址 | 复制 `ws://127.0.0.1:<port>/ws?token=<token>` 到剪贴板并气泡提示；服务未启动时仍复制但提醒 |
+| 重新加载设置 | 重新读取 `settings.json`，重新注册热键；port/token 变化或服务未启动时重启 WebSocket 服务；结果气泡提示 |
+| 自定义提示词… | 打开编辑器修改提示词模板（预览、保存、恢复默认模板）；保存立即生效 |
+| 自定义快捷键… | 打开快捷键编辑器：点击「录制」后直接按组合键，可清除（禁用）、恢复默认；保存后立即重新注册 |
+| 退出 | 注销两个热键 → 停止 WebSocket 服务 → 隐藏托盘图标 → 写日志退出 |
+
+菜单是自绘的无边框圆角浮层（`TrayMenu.cs`）：顶部状态头带应用图标、状态圆点与版本号；每个动作带矢量图标，发送项右侧显示当前热键徽标；悬停行浅蓝高亮（退出为浅红），支持 `↑`/`↓`/`Enter`/`Esc` 键盘操作，点击外部自动关闭。右键托盘图标（`^` 隐藏图标面板里的 F）弹出；菜单靠近光标并自动避开屏幕边缘。
+
+![托盘右键菜单（已连接扩展状态）](tests/TrayMenuProbe/tray-menu-preview.png)
+
+悬停与等待状态的截图：`tests/TrayMenuProbe/tray-menu-preview-hover.png`、`tests/TrayMenuProbe/tray-menu-preview-waiting.png`（`TrayMenuProbe` 离屏渲染真实 `TrayMenu`，不依赖桌面交互）。
+
+热键/CLI 读取/网络发送都在后台线程完成，不阻塞 UI 消息循环。
+
+### 4.2 热键语法与行为
+
+- 默认：`Ctrl+Alt+G` = 带上下文；`Ctrl+Alt+Shift+G` = 仅当前句（均可在设置中修改）。
+- 修饰键（大小写不敏感、顺序任意、至少一个）：`Ctrl`/`Control`、`Alt`、`Shift`、`Win`/`Windows`。
+- 按键（必须写在最后）：`A`–`Z`、`0`–`9`、`F1`–`F24`、`Space`、`Enter`/`Return`、`Tab`、`Esc`/`Escape`、
+  `Backspace`、`Delete`/`Del`、`Insert`/`Ins`、`Home`、`End`、`PageUp`/`PgUp`、`PageDown`/`PgDn`、
+  `Left`/`Up`/`Right`/`Down`、`Minus`、`Equals`、`Comma`、`Period`、`Slash`、`Backquote`、
+  `LeftBracket`、`Backslash`、`RightBracket`、`Quote`、`Semicolon`。
+- `hotkey` / `hotkeyCurrent` 设为空字符串 = 禁用该热键（仍可用托盘菜单）。
+- 注册走隐藏 `NativeWindow` + `RegisterHotKey`（带 `MOD_NOREPEAT`），退出 `UnregisterHotKey`。
+- 注册失败（如 1409 被其他程序占用、权限不足、配置解析失败）：**不崩溃**，写 WARN 日志 + 托盘气泡提示，
+  另一个热键与托盘菜单仍可用。
+- 两个热键相同时第二个会被拒绝并提示；按键连发由 `MOD_NOREPEAT` + **400ms 去抖**（两种模式共享窗口）共同抑制。
+
+托盘 **「自定义快捷键…」**（`HotkeyEditorDialog`）可在界面里录制新组合键：
+点“录制…”或输入框后直接按键；至少需要一个 Ctrl/Alt/Shift 修饰键（**单个修饰键即可**，
+如 `Ctrl+K`），支持字母、数字、F1–F24、Space、方向键及常用符号键；按 Backspace / Delete 或点“清除（禁用）”可留空，
+“恢复默认快捷键”还原 `Ctrl+Alt+G` / `Ctrl+Alt+Shift+G`。保存写回 `settings.json` 并
+立即 `HotkeyManager.Apply` 重新注册，结果用气泡提示；两个动作相同会在对话框里被拒绝。
+Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift+G`）后重新加载。
+界面截图：`tests/HotkeyDialogProbe/hotkey-dialog-preview.png`。
+
+录制文本框使用 `HotkeyCaptureBox`（继承 `TextBox`），在 `ProcessCmdKey` / `ProcessDialogKey` /
+`WndProc` 层先接管按键。这样 `Ctrl+A`、`Ctrl+C`、`Ctrl+V`、`Ctrl+X`、`Ctrl+Z`、
+`Ctrl+Y`、`Ctrl+Backspace`、`Ctrl+Delete` 等会被编辑控件提前处理的“单个 Ctrl + 其他键”
+也能被录下来（普通 `KeyDown` 收不到这些键）。详见 `docs/2026-12-20-hotkey-recording-fix.md`。
+
+---
+
+## 5. 与浏览器扩展配对
+
+1. 右键托盘图标 → **复制配对地址**（或读取 `settings.json` 的 `port` + `token` 自行拼接）：
+   `ws://127.0.0.1:47831/ws?token=<32+ 位十六进制 token>`
+2. 粘贴到扩展选项/弹窗的“连接地址”，扩展保存进 `chrome.storage.local.bridgeUrl`。
+3. 扩展连上后立刻发 `{"type":"hello","version":"0.1.0"}`；服务器把该连接标记为“已连接扩展”，
+   tooltip 变为 `已连接扩展`。扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
+4. 若改了 `port` 或 `token`（包括因无效 token 被重新生成），需在托盘重新“复制配对地址”并更新扩展。
+
+安全约束：
+
+- 服务只绑定 **`127.0.0.1`**（`TcpListener(IPAddress.Loopback, port)`），不监听外网卡。
+- 只接受 `GET /ws?token=…` + `Upgrade: websocket` + `Connection: Upgrade` + `Sec-WebSocket-Version: 13`
+  + 合法 `Sec-WebSocket-Key` + 常量时间 token 比较；其它请求回 400/401/404/405/426 并关闭。
+- 拒绝响应/日志**不回显 token**；不回显完整 query；不协商任何 WebSocket 扩展（忽略 `permessage-deflate`）。
+- 不强制 `Origin`（扩展 service worker 的 Origin 不固定；认证靠 token）；token 是唯一凭据。
+- 明文 `ws://` 仅限回环。**配对地址等同于密钥**，不要发给别人；设置文件同用户可读。
+- 未知 `type`、非法 JSON、非对象 JSON 一律忽略（记 DEBUG/WARN，不断连接）；二进制帧以 1003 关闭。
+
+---
+
+## 6. 一次热键后发生什么（Orchestrator）
+
+1. （按热键或点菜单）读取**当时**的 `settings` 快照；400ms 去抖窗口内的重复触发直接忽略。
+2. 只读调用 `fushi_cli.exe video player --json --no-launch`（固定参数、固定顺序，**永不**传 `launch`）：
+   - `ProcessStartInfo` 重定向 stdout/stderr，`StandardOutputEncoding = UTF-8`（无 BOM）；无控制台窗口；
+     工作目录为 CLI 所在目录；总超时 **2500ms**，超时杀进程树并返回 Timeout。
+   - 退出码 0 才解析 JSON；输出要求是对象；容忍 BOM、前后少量无关日志行、数字字符串。
+3. 业务错误映射为清楚的托盘气泡（**不弹模态框**）：
+   - 找不到 CLI → 提示设置 `fushiCliPath`；
+   - 超时 / 启动失败 / 非 0 退出码（69 提示 Fushi 未运行）/ 输出非法；
+   - `active=false` → “当前没有正在播放的视频…”；
+   - `ready=false` → “Fushi 播放器尚未就绪…”；
+   - `cue` 清洗后为空 → “当前时刻没有字幕…”（无字幕文件时提示“当前视频没有可用的字幕文件…”）。
+4. `SubtitleCleaner.Clean(cue)`；`mode=context` 且 `includeContext=true` 时只读 `subtitle`（否则 `secondarySubtitle`）文件选上下文。
+5. `PromptBuilder` 按 `promptTemplate` 生成 prompt（上限 12000 字符）；生成 `id`（GUID）、`mode`、清洗后的 `title` / `cue` / `positionMs`。
+6. 发给**最近一个已完成 hello 的连接**（`{"type":"prompt","id":…,"text":…,"meta":{…}}`）。
+   - 没有 hello 连接、或发送失败 → `SendPromptAsync` 返回 false → **把完整 prompt 写入剪贴板**（STA/UI 线程，带重试）
+     并气泡提示“提示词已复制，可手动粘贴到 chat.deepseek.com 的输入框后发送。”；
+   - 已连接时**不**改剪贴板；**绝不排队**（连接断开期间的触发不会补发）。
+7. 扩展回传 `ack` → 记日志；`result`：
+   - `ok=false` 或 `state=error` → 气泡“发送到 DeepSeek 失败”+ `detail`（无 detail 时用兜底文案）；
+   - `state=sent` → “已发送到 DeepSeek”；`state=queued` → “DeepSeek 正忙，已排队”；其它 → 通用提示。
+   - `detail` 只用于气泡，不写日志。
+8. 意外异常全部捕获 → ERROR 日志 + 气泡，不崩进程（`Application.ThreadException` 等还有兜底）。
+
+### 6.1 日志与隐私
+
+- 位置：`<dataDir>\logs\bridge.log`（默认 `%LOCALAPPDATA%\FushiStudyBridge\logs\bridge.log`）；UTF-8 无 BOM。
+- 简单滚动：单文件上限 1 MiB，超出后滚动到 `bridge.log.1`（只保留这一份旧档，再滚动会覆盖）。写日志失败静默降级。
+- **绝不写入日志**：字幕正文/cue、上下文正文、完整提示词、token、配对地址、`result.detail`、标题。
+- 会记录的元数据：时间戳/级别、错误分类、退出码与 CLI stderr（扁平化、截断）、`positionMs`/`durationMs`/`playing`、
+  `cueChars`、是否有字幕文件、**字幕文件名**（不含完整路径，可能含作品名）、字幕 cue 条数与编码/格式、
+  上下文匹配方式（time/text/time-fallback）、前后条数、prompt id/mode/字符数、是否截断、`ack/result` 的 `id/ok/state` 等。
+- 测试与冒烟均断言日志不含当前字幕原文与 token；`tests/smoke-bridge.log` 是实测样例。
+- 如需反馈问题，可附 `bridge.log`（若在意字幕文件名，可自行脱敏）。
+
+---
+
+## 7. 设置文件（`settings.json`）
+
+默认 `%LOCALAPPDATA%\FushiStudyBridge\settings.json`；`--data-dir` / `FUSHI_STUDY_BRIDGE_DATA_DIR` 可改数据目录。
+首次启动自动生成完整文件（默认字段见下）；读取时缺失字段自动补全并写回。
+
+| 字段 | 类型 | 默认 | 说明 |
+|---|---|---|---|
+| `port` | int | `47831` | 监听端口，`1–65535`；非法 → 默认值 + 警告 |
+| `token` | string | 自动生成 32 位小写 hex | 至少 32 个十六进制字符；过短/非法 → 重新生成 + 警告（需重新配对） |
+| `fushiCliPath` | string | `""` | `fushi_cli.exe` 或含它的目录；空 = 自动发现（见 §8） |
+| `hotkey` | string | `"Ctrl+Alt+G"` | 带上下文；空 = 禁用 |
+| `hotkeyCurrent` | string | `"Ctrl+Alt+Shift+G"` | 仅当前句；空 = 禁用 |
+| `includeContext` | bool | `true` | 带上下文热键是否真的带前后文；`false` 时实际 `mode=current` |
+| `contextBefore` | int | `1` | 前 N 条，钳制到 `0–10`（越界 → 调整 + 警告） |
+| `contextAfter` | int | `1` | 后 N 条，钳制到 `0–10` |
+| `focusDeepSeek` | bool | `false` | 仅保留字段（协议说明：扩展选项，助手不使用），读入并原样写回 |
+| `promptTemplate` | string | 默认中文精读模板 | 空/空白/非字符串 → 默认模板 + 警告 |
+
+生成规则与健壮性：
+
+- 读取/解析失败**绝不崩溃**：
+  - JSON 非法或根不是对象 → 原文件备份为 `settings.json.invalid-yyyyMMdd-HHmmss.bak`，再恢复默认值并气泡/日志警告；
+    若备份失败则**不覆盖原文件**，仅本次使用内存默认值。
+  - 目录不可写/读取失败 → 内存默认值 + 警告 + 继续运行（不写坏文件）。
+  - 字段类型不对/越界 → 用默认值或钳制值 + 逐条警告。
+- 写入是原子的：先写 `settings.json.tmp`，再替换 `settings.json`；UTF-8 无 BOM、缩进、中文不转义。
+- 编辑后点托盘“重新加载设置”即可，不必重启：热键总是重新注册；`port`/`token` 变化或服务未运行会重启服务。
+- 环境变量：
+  - `FUSHI_STUDY_BRIDGE_DATA_DIR` = 数据目录（被 `--data-dir` 覆盖）；
+  - `FUSHI_STUDY_BRIDGE_FUSHI_CLI` = CLI 路径（被 `fushiCliPath` 覆盖，优先于注册表/常见目录）。
+
+---
+
+## 8. `fushi_cli.exe` 自动发现
+
+只做文件存在性检查，不执行、不写 Fushi 目录。优先级：
+
+1. `settings.fushiCliPath`（exe 文件，或包含 `fushi_cli.exe` 的目录）；
+2. 环境变量 `FUSHI_STUDY_BRIDGE_FUSHI_CLI`（同样支持文件/目录；允许带引号）；
+3. 注册表卸载项：`HKLM`/`HKCU` 的 `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`（64/32 位视图），
+   匹配 `DisplayName`/`InstallLocation`/`DisplayIcon` 含 “Fushi” → 取 `InstallLocation` / 图标所在目录；
+4. 程序所在目录（和 `FushiStudyBridge.exe` 放一起的 `fushi_cli.exe`）；
+5. 常见目录：`%LOCALAPPDATA%\Programs\Fushi`、`%LOCALAPPDATA%\Fushi`、`%ProgramFiles%\Fushi`、
+   `%ProgramFiles(x86)%\Fushi`；
+6. `PATH` 各目录。
+
+- 显式配置/环境变量指向的路径不存在 → WARN + 继续自动查找（不会卡死）。
+- 全找不到 → `CliNotFound`：提示在 `settings.json` 的 `fushiCliPath` 填写完整路径后重新加载设置。
+- 实测：注册表卸载项可命中 `fushi_cli.exe`（`DisplayName` 含 `Fushi` 与版本号，`InstallLocation` 为安装目录）。
+
+**只读保证**：唯一允许的子命令是 `video player --json --no-launch`（常量 `FushiClient.PlayerQueryArguments`，
+逐项放进 `ArgumentList`）；不调用 `open`/`start`/`quit`/`launch`，不写 Fushi 目录/DB/设置/字幕；
+字幕文件仅 `File.ReadAllBytes` 只读（测试断言读取前后字节一致）。
+
+---
+
+## 9. 字幕清洗、SRT/ASS 解析与上下文
+
+### 9.1 清洗（`SubtitleCleaner`）
+
+- 去掉不可见控制符：`U+200B–200F`（ZWSP/ZWNJ/ZWJ/LRM/RLM）、`U+202A–202E`（bidi 嵌入/覆盖）、
+  `U+2060–2064`、`U+2066–206F`、`U+FEFF`、`U+00AD`、`U+034F`、`U+061C`、`U+180E`、`U+FFF9–FFFB`，
+  以及其它 C0/C1 控制字符（保留换行）。
+- 换行：`CRLF`/`CR`/`U+2028`/`U+2029`/`U+0085` → `\n`；每行 trim、行内连续空白（含 `U+3000`、NBSP、Tab）折叠成一个半角空格；
+  去掉空行；结果用 `\n` 连接。
+- **不做 NFKC**：保留日文标点（`「」『』、。！？…・〜ー（）` 等）与全角字符。
+- 例：`"\u200Eシオンの攻撃も同じく！"` → `"シオンの攻撃も同じく！"`。
+
+### 9.2 SRT（`SrtParser`）
+
+- BOM、`CRLF`/`CR`、缺序号、缺 cue 间空行、多行 cue、时间轴尾随设置（`X1:… align:…`）、
+  时间小数 1–3 位（`,` 或 `.`）、`HH:MM:SS` 或 `MM:SS` 均可；`EndMs` 为半开区间终点。
+- 样式标签：`<i>/<b>/<u>/<s>/<font>/<span>/<ruby>/<rt>/<br>` 等移除（`<br>` → 换行）、`{\an8}` 类覆盖块移除、
+  HTML 实体（`&amp; &lt; &gt; &nbsp;` 等）解码；**不会**误伤 `a < b` 这类普通文本。
+- 非法块、空文本 cue 跳过；数字台词（`1`/`2`/`3`）不会被误当序号吞掉（有测试）。
+
+### 9.3 ASS/SSA（`AssParser`）
+
+- 只读 `[Events]`；按 `Format:` 动态字段顺序（`Layer, Start, End, …, Text`，也支持 `Marked=0` 的 SSA 字段顺序、任意列顺序）；
+  只处理 `Dialogue:`（`Comment:`/`Picture:`/`Sound:` 跳过）；`Text` 含逗号保留。
+- 覆盖标签 `{\an8}`、`{\i1}…{\i0}`、`{\pos(…)}`、`{\k20}`、`{\fad(…)}` 等与 `{…}` 块移除；
+  `\N` → 换行，`\n`/`\h` → 空格；时间 `H:MM:SS.cc`（1–3 位小数均可）；BOM/CRLF 支持。
+
+### 9.4 文件编码（`TextFileReader`，只读）
+
+- BOM：UTF-8、UTF-16 LE/BE、UTF-32 LE/BE。
+- 无 BOM：严格 UTF-8 → 严格代码页候选（CP932 Shift-JIS、CP936 GBK、CP949、CP950、CP1252）逐个解码后**打分**：
+  假名加分、谚文加分、汉字加分、全角标点加分；半角片假名垃圾、注音符号、谚文+汉字混排减分；
+  最终回退 Latin-1。目的是避免把 GBK 字节按 Shift-JIS 解成一串半角片假名，同时正确识别 Shift-JIS/GBK/韩文。
+- 已知限制：无 BOM 的旧编码是启发式猜测；短文本或纯汉字（无假名/谚文线索）可能判错。**优先 UTF-8**。
+
+### 9.5 上下文选择（`SubtitleContextResolver`）
+
+1. 按 `positionMs` 命中 `[StartMs, EndMs)`（重叠取最具体的一条）→ 若其文本与 CLI 当前 cue 一致（去标记/空白/不可见字符后相等或包含）→ `match=time`；
+2. 否则在整份字幕里找文本匹配、离 `positionMs` 最近的一条 → `match=text`（**专治字幕延迟/时间轴不同步**）；
+   包含匹配要求较短一方 ≥3 个字符（2 字短句只接受完全相等）；容忍多行/单行差异、LRM/空白差异、CLI 只显示其中一行；
+3. 有文本匹配但时间命中不同 → 优先文本就近匹配（`text`）；时间命中但文本完全对不上、又无文本匹配 → `time-fallback`；
+4. 都没有 → 无上下文（仍发当前句）。
+- 实测现象：本机 CLI 的 `positionMs` 比 SRT 文件时间轴晚约 10 秒（如 `positionMs=404204` 时 file 的当前句在 392266–394018）。
+  `positionMs` 不落在任何 cue 内时，按文本匹配到正确句并带出前后句（见 `tests/test-results.txt` 的 LIVE 输出：
+  `timeIndex=…, chosenIndex=…, match=text`）。
+- 前后文取自字幕文件（按时间顺序），**当前句始终用 CLI 的 `cue`**；`contextBefore/After` 默认 1/1，范围 0–10。
+- `{{context}}` 的 label：`【前文】`、`【后文】`、`【当前句】`；无上下文时整个块省略并清理空行。
+- 字幕文件不存在/读不了/解析不出 cue：WARN 日志，仍发送当前句（不算失败）。
+- 只读，不改字幕文件；不解析 PGS/VobSub 等图形字幕（依赖 Fushi 给出的文本 cue 或外挂 SRT/ASS）。
+
+---
+
+## 10. Prompt 模板
+
+默认模板（`DefaultPromptTemplate.Text`）是中文日语精读老师提示词，要求依次给出：
+自然翻译 → 语法拆解 → 重点词汇与表达 → 易错点与语感 → 同类例句；并声明前/后文只作理解线索。
+无上下文或仅当前句时，`{{context}}` 为空并被清理，读起来仍然自然。
+
+| 占位符 | 替换 |
+|---|---|
+| `{{title}}` | 清洗后的作品标题（换行折成空格，≤200 字符） |
+| `{{cue}}` | 清洗后的当前字幕（≤6000 字符，安全截断） |
+| `{{context}}` | `【前文】` / `【后文】` 块；无上下文为空；上下文总预算 ≤6000 字符 |
+| `{{position}}` | `HH:MM:SS / HH:MM:SS`（当前 / 总时长；时长为 0 时只显示当前） |
+
+- **单次正则替换**四个已知占位符：字幕/标题里出现 `{{title}}` 等不会被二次展开；未知占位符原样保留。
+- 输出清理：统一 `\n`、去掉行尾空白、把 3+ 连续空行压成 1 个空行、首尾 trim。
+- **长度上限 12000 字符**：优先压缩上下文（单条上下文 ≤2000 字符），保留讲解要求；仍超长（如模板本身巨大）时安全截断并加 `…（提示词过长，已截断）`。
+- 截断绝不拆 UTF-16 代理对（emoji 安全）；上下文截断优先在换行处，追加 `…（上下文过长，已截断）`。
+- `mode` 字段：`context`（带上下文）或 `current`（仅当前句）。请求带上下文但 `includeContext=false`，或仅当前句热键 → `current`。
+- 模板为空/空白 → 回退默认模板。
+- 托盘菜单 **「自定义提示词…」** 打开编辑窗口：可编辑 `promptTemplate`，支持四个占位符，
+  带示例预览、字符数、「恢复默认模板」；保存立即生效。
+- 也可在 `settings.json` 里替换 `promptTemplate` 后“重新加载设置”。
+- 模板内的占位符走单次替换与安全截断；模板为空/空白时回退内置默认模板。
+
+---
+
+## 11. 本地 WebSocket 服务（`BridgeWebSocketServer`）
+
+手写实现（`TcpListener` + 自己的 HTTP Upgrade 解析 + 帧编解码），不使用 `HttpListener`，不依赖外部库。
+
+- 监听：`127.0.0.1:<port>`（`ExclusiveAddressUse = true`），默认 47831；端口被占用 → `BridgeServerStartException`
+  中文提示（气泡 + 日志），托盘继续运行；菜单仍可用，可改端口后“重新加载设置”。
+- 握手：`GET /ws?token=…`、`Upgrade: websocket`、`Connection` 含 `upgrade`、`Sec-WebSocket-Version: 13`、
+  16 字节 base64 `Sec-WebSocket-Key` → `101` + RFC `Sec-WebSocket-Accept`；其它 400/401/404/405/426。
+- 帧：FIN/RSV/opcode 校验；客户端帧必须 masked；支持 7/16/64 位长度（≤1 MiB）；文本/续帧分片重组（含跨分片 UTF-8 与分片间 ping）；
+  WS `ping`→`pong`（原 payload）、`pong` 忽略、`close` 校验并回显；服务端发出的文本帧一律 FIN、不掩码。
+- 协议错误：未掩码 / RSV 置位 / 未知 opcode / 非法控制帧 / 非法分片 → `1002`；二进制 → `1003`；非法 UTF-8 → `1007`；过大 → `1009`。
+  错误连接只影响自己，accept 循环继续，可立即重连。
+- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.1.0"}`（未掩码）。
+- 应用层：`hello`（标记已连接扩展；重复 hello 无害）、`ping`→`{"type":"pong"}`、`ack`/`result` 通知上层；
+  未知 type / 非法 JSON / 非对象忽略（记 WARN/DEBUG）。
+- **prompt 投递**：只投递给 `hello` 过且未关闭的连接，按 `ConnectedAt` 选**最近**的一条；若发送失败再试其他 hello 连接；
+  一个都没有/全部失败 → 返回 false → 上层复制剪贴板。**不排队**，旧连接不会收到发给新连接的 prompt。
+- **keepalive**：服务端每 20 秒发 WebSocket ping；若 >75 秒没收到任何帧（含浏览器自动 pong / 扩展 20 秒 ping）→ 判失效、发 `1001` 并清理。
+  这是 WS 层标准行为，不改变协议 JSON；浏览器会自动回 pong，扩展按协议 ping 更稳。
+- 停止服务：发 `1001`、取消 accept、关闭所有连接；可再次 `StartAsync`（测试覆盖同实例重启）。
+- 就绪客户端计数与 `ConnectionStateChanged` 事件由连接线程触发，App 用 `BeginInvoke` marshal 到 UI 线程。
+
+协议消息形状以 `docs/protocol.md` 为准；`prompt.meta` 固定 5 字段：
+`mode`、`title`（已清洗）、`cue`（已清洗）、`positionMs`、`playbackMode: "video"`。
+
+---
+
+## 12. 项目结构
+
+```text
+bridge/
+├─ FushiStudyBridge.sln
+├─ Directory.Build.props
+├─ README.md
+├─ publish/FushiStudyBridge.exe
+├─ src/FushiStudyBridge.Core/
+│  ├─ BridgeInfo.cs, AppPaths.cs, BridgeLogger.cs
+│  ├─ Settings/      BridgeSettings, SettingsStore, DefaultPromptTemplate
+│  ├─ Fushi/         FushiCliLocator (+注册表卸载项读取), FushiClient, FushiModels
+│  ├─ Subtitles/     SubtitleCleaner, SrtParser, AssParser, TextFileReader,
+│  │                 SubtitleFile, SubtitleContextResolver, SubtitleCue
+│  ├─ Prompts/       PromptBuilder（占位符、限制、安全截断）
+│  ├─ Hotkeys/       HotkeySpec + HotkeyParser
+│  ├─ Protocol/      WebSocketHandshake, WebSocketFraming, NetworkReader,
+│  │                 BridgeConnection, BridgeWebSocketServer, BridgeMessages
+│  └─ Orchestration/ BridgeOrchestrator, IBridgeUi
+├─ src/FushiStudyBridge.App/
+│  ├─ Program.cs               入口/单实例/异常兜底
+│  ├─ TrayApplicationContext.cs 托盘菜单/设置重载/服务生命周期/气泡
+│  ├─ TrayMenu.cs              自绘圆角右键菜单（状态头/图标/热键徽标/键盘操作）
+│  ├─ HotkeyManager.cs         隐藏 NativeWindow + RegisterHotKey/UnregisterHotKey
+│  ├─ WinFormsUiBridge.cs      UI 线程 marshal/气泡/STA 剪贴板
+│  └─ TrayIconFactory.cs       运行时绘制图标
+└─ tests/
+├─ FushiStudyBridge.Tests/  95 个测试（见 §13）
+   ├─ FakeFushiCli/            测试用假 CLI（scenario 由环境变量切换）
+   ├─ smoke.ps1                发布产物端到端冒烟
+   ├─ test-results.txt         最终测试输出
+   ├─ smoke-results.txt / smoke-bridge.log
+   ├─ TrayMenuProbe/           托盘菜单离屏预览探针与 tray-menu-preview*.png
+```
+
+---
+
+## 13. 测试
+
+### 13.1 运行方式
+
+```powershell
+cd C:\path\to\fushi-study-bridge\bridge
+
+# 普通测试（跳过 LIVE）：93 passed, 2 skipped
+dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj -c Release
+
+# 包含实况测试（需要 Fushi 正在运行、打开带字幕的视频、当前 cue 非空；只读）
+dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj -c Release -- --live
+# 等价：先 $env:FUSHI_STUDY_BRIDGE_LIVE_TEST='1'
+
+# 过滤：位置参数按测试名子串过滤；--filter=子串 也可以
+dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj -c Release -- "Settings:"
+```
+
+测试运行器是自包含 Console 程序（无 xUnit/NUnit 依赖），任一失败返回非零退出码。
+`tests/test-results.txt` 保存了最终 `--live` 运行的完整输出。
+
+### 13.2 最终结果（2026-12-20）
+
+- `dotnet build FushiStudyBridge.sln -c Release`：**0 warning / 0 error**。
+- 全部测试（`-- --live`）：**95 passed, 0 failed, 0 skipped**。
+  - 普通模式（不带 `--live`）：93 passed, 2 skipped（跳过项就是两条 LIVE）。
+- 发布产物冒烟（`tests/smoke.ps1`）：**ALL CHECKS PASSED**（见 §13.4）。
+
+### 13.3 覆盖范围（95 用例）
+
+| 组 | 覆盖 |
+|---|---|
+| Settings / Paths（11） | 首次生成完整默认值 + 32 hex 随机 token；重载保留；非法 JSON 备份恢复；空/非对象；字段修复与警告；合法边界；部分文件补全；原子写入/UTF-8 无 BOM/往返；不可写目录降级；`--data-dir`>env>默认、相对路径；配对 URL/Mutex |
+| SubtitleCleaner（6） | LRM/RLM/bidi/零宽/BOM 去除；日文标点/全角保留；CRLF/Unicode 换行/空白折叠；空输入；SRT 标签/实体/ASS 覆盖剥离；匹配规范化 |
+| SRT（6） | BOM/CRLF/样式/多行/实体；1–3 位小数与 HH/MM；缺序号/缺空行；数字台词；非法块/空 cue 跳过；CR-only/无尾换行 |
+| ASS（4） | Format 动态顺序 + 逗号 + 覆盖标签 + `\N/\n/\h` + Comment 跳过；SSA `Marked=0` + 列重排；小数时间/非法行；无 Events/空文本 |
+| Encoding（3） | UTF-8 BOM/无 BOM、UTF-16 LE/BE、UTF-32 LE/BE；Shift-JIS、GBK、韩文（打分选中）；CP1252、缺失文件不抛 |
+| Context（10） | 时间命中；时间空隙文本就近；LRM/换行/空格/部分行匹配；N=2 与边界钳制；重复文本选最近；时间与文本冲突；无匹配/空字幕/time-fallback；`FormatContext`；类真实延迟 SRT；SubtitleFile SRT/ASS/未知扩展/Shift-JIS/错误/不改文件 |
+| Prompt（8） | 默认模板上下文渲染；current/`includeContext=false`；自定义模板/未知占位符/单次替换（`$` 安全）；空行/CRLF 清理；空模板/清洗；长上下文截断保要求；长 cue/巨模板 ≤12000；SafeTruncate 代理对/换行；时间格式；无邻居上下文 |
+| Hotkey（6） | 默认组合；别名/大小写/顺序/规范文本；A–Z、0–9、F1–F24、全部命名键虚拟键码；非法语法 20 种；`MOD_NOREPEAT`/record 相等；按键码→规范文本（含单个 Ctrl/Alt/Shift + 编辑快捷键）与设置校验 |
+| Locator（5） | 配置 > env > 注册表 > 程序目录 > 常见目录 > PATH；缺失显式路径警告回退；全找不到可展示错误；引号/目录/自定义 exe 名/非法路径 |
+| FushiClient（9） | 固定参数与 2.5s 超时；真实形状 JSON 解析；active/ready/空 cue 错误；非法/非对象/噪声/BOM/数字字符串；退出码 69/3 且不泄露 stdout；假 CLI 端到端参数顺序与 UTF-8；各错误场景；超时杀进程并恢复；找不到/坏 exe/env 回退 |
+| WebSocket（9） | RFC accept key + 纯函数握手接受/拒绝矩阵；真实 101/未掩码 ready/无扩展；线上 401/404/405/400/426 + 重连；hello/ping→pong/ack/result/坏消息忽略；分片+夹 ping+16/64 位长度+跨分片 UTF-8；1002/1003/1007 协议错误；仅 hello 投递最近连接/无排队/重连；keepalive 1001；端口占用/重复启动/重启/仅回环绑定 |
+| Orchestrator（8） | 无扩展→剪贴板+气泡+SRT 上下文+不排队+日志隐私；hello 扩展收到 context/current 且不碰剪贴板 + 精确 400ms 去抖；未 hello/停服务回退；CLI 各错误/剪贴板失败/未找到 CLI；before/after=2、`includeContext=false`、字幕缺失、ASS 延迟文本匹配；ack/result 气泡与不记录 detail；超时恢复；默认去抖跨模式 |
+| Logger（4） | 级别/时间戳/换行扁平化/异常摘要；滚动；Null/坏路径不抛；并发 320 行完整 |
+| LIVE（2） | 真实 `fushi_cli` 只读发现+读取（registry → `<Fushi 安装目录>\fushi_cli.exe`，路径已脱敏）；真实 SRT（367 cue）在延迟位置按文本选中当前句并取前后文、构建 prompt（日志无 cue） |
+
+### 13.4 实况与冒烟证据
+
+**LIVE 测试（只读，2026-12-20，Fushi 视频暂停）：**
+
+- 发现：`registry` → `<Fushi 安装目录>\fushi_cli.exe`（路径已脱敏）；注册表 `InstallLocation` 也命中其安装目录。
+- 真实字幕：`episode.ja.srt`（文件名已脱敏），`format=srt, encoding=utf-8, cues=367`。
+- 一次运行：`positionMs=660560`，`timeIndex=197`（按时间命中的是另一句） vs `chosenIndex=194`，`match=text`（按文本匹配当前句），
+  `before=1, after=1`，prompt 363 字符、`contextIncluded=True`、`truncated=False`。
+- 另一时刻 `positionMs=543009`：`timeIndex=-1`、`chosenIndex=155`、`match=text`。两次都证明字幕延迟/时间轴不同步时上下文仍正确。
+- 过程中仅调用 `fushi_cli.exe video player --json --no-launch` 与 `File.ReadAllBytes`；未写 Fushi 目录/DB/字幕；日志不含字幕原文。
+
+**发布产物冒烟（`tests/smoke.ps1`，实际启动 `publish\FushiStudyBridge.exe`）：**
+
+脚本对应用**自己的**隐藏热键窗口 `PostMessage(WM_HOTKEY, …)` 来走真实热键路径（不模拟系统键盘输入），依次验证：
+
+1. 首次启动自动生成 `settings.json`（默认 port 47831、32 hex token、默认模板/热键）。
+2. 改为临时端口 + 不常用热键 `Ctrl+Alt+Shift+F11/F12` 重启：服务监听、两个热键注册成功、进程存活。
+3. 找到 `FushiStudyBridge.HotkeyWindow`。
+4. 无扩展连接：按带上下文热键 → 真实 `fushi_cli` 只读读取 → 真实 SRT 上下文 → 完整提示词写入 Windows 剪贴板
+   （含默认中文模板、【前文】/【后文】/【当前句】、无占位符/LRM）；日志不含当前字幕原文与 token。
+5. 用 `ClientWebSocket` 连 `/ws?token=…`：收到 `ready` → `hello` → 日志“扩展已连接” → `ping`→`pong`。
+6. 已连接后按带上下文热键：收到 `prompt`，`meta.mode=context`、`meta.cue` 非空、`meta.title` 已清洗、`meta.playbackMode=video`、
+   `id` 为 GUID、`text` 含前后文；剪贴板**未被改写**。
+7. 等过去抖窗口后按仅当前句热键：收到 `prompt`，`meta.mode=current`、`text` 无前/后文。
+8. 回传 `ack` + `result(ok=true,state=sent)`：日志记录 `ack/result`，连接仍 `ping`→`pong`；最终日志无字幕原文/token。
+9. **单实例 Mutex**：同数据目录启动第二个实例 → 日志记录“已有同数据目录的实例在运行”，第二实例被拦住（等待提示框），
+   第一个实例的 WebSocket 仍 `ping`→`pong`。
+10. **热键冲突/重复**：另一个隔离配置里 `hotkey == hotkeyCurrent == Ctrl+Alt+Shift+F9` → 第一个注册成功、第二个以
+   `err=1409` 失败并写 WARN 日志“仍可通过托盘菜单触发”；进程不退出，WebSocket 仍在监听
+   （`tests/smoke-hotkey-conflict.log`）。
+11. 结果：**SMOKE RESULT: ALL CHECKS PASSED**（`tests/smoke-results.txt`）。
+
+> **验证环境的说明**：本次执行环境对子进程写入 `%TEMP%` / `%LOCALAPPDATA%` 有限制（PowerShell 自身可写，但 .NET 子进程被拒绝）。
+> 因此冒烟脚本使用 `--data-dir` 指向工作区内 `.smoke-data`，并通过环境变量把单文件解压目录与 WinForms 临时 manifest 重定向到该目录；
+> 这只是测试脚本的适配，不影响产品逻辑。普通 Windows 桌面环境默认 `%LOCALAPPDATA%\FushiStudyBridge` 可写，无需任何重定向。
+> 默认数据路径的拼装、目录创建失败时的降级由单元测试覆盖；`Program` 中也已捕获 `Application.EnableVisualStyles` 在不可写 TEMP 下的异常并继续运行。
+> 冒烟用完整字幕的真实路径、真实 Fushi 状态与真实发布 exe（`--live` 测试和冒烟在写入前已确认 Fushi 有非空 cue）。
+
+### 13.5 复跑冒烟
+
+```powershell
+cd C:\path\to\fushi-study-bridge\bridge
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
+```
+
+- 需 Fushi 正在运行并暂停在字幕上（当前 cue 非空）；脚本只读 Fushi；会创建并使用自己的工作区数据目录 `.smoke-data`
+  （`-DataDir` 可改；结束时**不**自动删除，便于查看 `logs\bridge.log`；可手动删除）。
+- 脚本会临时占用随机端口和不常用热键（`Ctrl+Alt+Shift+F11/F12`，冲突测试用 `F9`），结束时强杀自己启动的隔离实例；
+  不会触碰真实用户数据目录。第 10 步的隔离配置在 `.smoke-data\hotkey-conflict\`。
+- `tests/smoke.ps1` 为 UTF-8 BOM（Windows PowerShell 5.1 正确解析中文所需）。
+
+---
+
+## 14. 卸载
+
+1. 右键托盘图标 → **退出**（热键随进程退出自动注销；服务停止；日志写完）。
+2. 结束进程（若仍存在）：任务管理器结束 `FushiStudyBridge.exe`。
+3. 删除本工具自己的文件和目录（**只删这些**）：
+   - 程序文件：`bridge\publish\`（或你把 `FushiStudyBridge.exe` 放到的地方）；
+   - 数据目录：`%LOCALAPPDATA%\FushiStudyBridge\`（`settings.json`、`logs\`、备份文件）；
+     如用过 `--data-dir` / `FUSHI_STUDY_BRIDGE_DATA_DIR`，删除对应目录。
+4. 浏览器扩展：在扩展管理页移除；如曾手动设置，清除扩展的 `chrome.storage.local.bridgeUrl`。
+5. **不需要**卸载/修复 Fushi，也不会删 Fushi 的任何文件；本工具不写注册表 Run、不装服务、不建计划任务，无残留自启动。
+   （`publish` 单文件首次运行可能在 `%TEMP%\.net\FushiStudyBridge` 留下 native 解压缓存，可按需删除。）
+
+---
+
+## 15. 已知限制与注意事项
+
+- **仅 Windows x64**；`publish` 为 win-x64 自包含。使用 WinForms 与 Win32 `RegisterHotKey`（不跨平台）。
+- **无 GUI 设置编辑器**：改 `settings.json` 后点“重新加载设置”。没有安装器/自动更新/自动开机。
+- **热键可能被占用**（1409 等）：该热键不可用，但另一个热键/托盘菜单仍可用，并会气泡+日志说明；没有自动换键。
+- **托盘通知**依赖 Windows 通知区域；专注助手/通知设置可能把它收进通知中心或不弹；关键错误同时写日志。
+- **剪贴板**需交互式桌面会话；被其它程序占用时会重试（6 次），失败则气泡“未能复制提示词”。无桌面/RDP 断开时托盘不可用。
+- **默认数据目录不可写**时（权限/受限环境）：应用以内存默认值继续运行并警告，但不会持久化设置/token；请用 `--data-dir` 指向可写目录。
+- **`--data-dir` 解析失败**/缺值：使用默认目录并给出启动提示。
+- **Fushi 读取**只支持视频播放页的只读状态（`playbackMode` 固定 `"video"`）；不支持有声书/漫画/阅读器；Fushi 未运行或没有视频/cue 时只提示不发送。
+- **图形字幕/硬字幕**不支持（没有文本 cue）；内封文本轨道只要 CLI 返回 cue 即可用，上下文仍依赖 `subtitle` 文件路径（没有则只发当前句）。
+- **字幕延迟**：靠文本就近匹配；若当前句在字幕文件里完全找不到（或短于 3 字且不完全相等），可能退化为时间上下文或仅当前句。
+  若 `subtitle` 字段为空，只发当前句（仍成功）。
+- **旧编码**（无 BOM 的 Shift-JIS/GBK/韩文/Big5 等）是打分启发式，短文本/纯汉字可能判错；UTF-8 与带 BOM 的 UTF-16/32 可靠。
+- **上下文/长度**：`contextBefore/After` 钳制 0–10；prompt 上限 12000 字符（超长安全截断，可能丢尾部上下文/模板尾部）；单条上下文 2000 字符。
+- **单连接投递**：prompt 只发给最近 hello 的连接；多扩展/多窗口时旧连接收不到。没有消息队列；扩展不在线时的热键只复制剪贴板，不补发。
+- **扩展侧**：`focusDeepSeek` 仅保留字段，助手不执行聚焦；扩展的排队与错误处理由扩展负责；`result.detail` 仅气泡显示。
+- **keepalive**：服务端 20s WS ping、>75s 无任何帧关闭（1001）。不发任何帧也不回 pong 的旧客户端会被判失效；浏览器/扩展按协议会自动 pong。
+- **安全**：无 TLS（仅回环），`ws://` 明文；token 存于设置文件，同用户进程可读；配对地址勿分享。不验证扩展 Origin（认证靠 token）。
+- **日志隐私**：不写字幕正文/提示词/token，但会写**字幕文件名**（可能含作品名）与字符数等元数据；只保留一个 `.1` 滚动文件。
+- **.NET 6 已 EOL**：本项目按 SDK 6 约束构建；自包含发布不受目标机 runtime 影响。
+- **单文件解压**：首次启动需可写的临时目录（默认 `%TEMP%\.net`）；受限环境设 `DOTNET_BUNDLE_EXTRACT_BASE_DIR`。
+- **从低完整性目录运行会静默失效**：若把 `FushiStudyBridge.exe` 放在带
+  `Low Mandatory Level` 的工作区/沙箱目录（`icacls <exe>` 可见）直接运行，Windows 会
+  以低完整性运行它：可监听、读 Fushi，但写 `%LOCALAPPDATA%` 日志与 `Shell_NotifyIcon`
+  托盘注册都会失败（无日志、无托盘图标）。请运行 `install.ps1` 安装到
+  `%LOCALAPPDATA%\Programs\FushiStudyBridge\` 的副本，或复制到普通目录。
+- **Windows 11 托盘图标默认在 `^` 溢出菜单**：可在「设置 → 个性化 → 任务栏 →
+  其他系统托盘图标」打开，或点 `^` 把图标拖到任务栏固定。
+- **注册表读取**仅读取卸载项（只读）；若注册表里多个 Fushi 条目，取先命中的 InstallLocation。
+- **测试用假 CLI** 只在 `tests/`，不随发布产物分发。
+
+---
+
+## 16. 功能验证清单
+
+- [x] FushiClient：自动发现（配置 > env > 注册表 InstallLocation > 程序目录 > 常见目录 > PATH）；固定 `video player --json --no-launch`（选项在子命令后）；UTF-8 stdout；2.5s 超时；JSON 解析；active/ready/cue 错误清楚；只读。
+- [x] 字幕清洗 + SRT/ASS 解析（多行/CRLF/样式/ASS 覆盖/编码/BOM）+ `positionMs` 对时 + 文本就近匹配；`contextBefore/After` 可配（默认 1）。
+- [x] PromptBuilder：4 个占位符；默认中文精读老师模板；清理空行；上限/安全截断；无上下文自然。
+- [x] 设置：默认 `%LOCALAPPDATA%\FushiStudyBridge\settings.json`；首次生成；port 47831；随机 32 hex token；全部字段默认；`FUSHI_STUDY_BRIDGE_DATA_DIR` 与 `--data-dir`；读取错误不崩并提示；配对 URL 拼接。
+- [x] 全局热键：隐藏 NativeWindow `RegisterHotKey/UnregisterHotKey`；解析 `Ctrl/Alt/Shift/Win` + 常用键；退出注销；失败气泡+日志
+  （冒烟第 10 步实测重复配置 → 1409 警告、进程存活、服务可用；退出注销路径见 `HotkeyManager.Dispose`/`ShutdownCore`）。
+- [x] WebSocket：`TcpListener` 仅 127.0.0.1；严格 Upgrade `/ws?token=` + Accept 握手；masked 客户端文本/close/ping/pong/分片；服务端 unmasked 文本；hello/ping→pong/ack/result；非阻塞；可重连；异常日志；集成测试。
+- [x] Orchestrator：非阻塞；读→清洗→上下文→prompt→已 hello 发送，否则 STA 剪贴板+气泡“已复制，可手动粘贴”；错误气泡不弹模态；result `ok=false` 显示 detail；400ms 去抖；日志不写字幕正文。
+- [x] 托盘：运行时绘制图标；自绘圆角右键菜单（顶部连接状态头/版本、图标、热键徽标、↑↓/Enter/Esc 与点击外部关闭、「自定义提示词…」「自定义快捷键…」）；tooltip 连接状态；单实例 Mutex（冒烟第 9 步实测）；日志本地滚动。
+- [x] 构建/测试/publish：Release 0 warn/0 error；95 tests passed（含 live）；自包含单文件在 `bridge/publish/`；冒烟全通过。
+- [x] 只读 Fushi，未启动额外 Fushi，未改 Fushi 数据；未写注册表 Run/开机启动。

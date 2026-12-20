@@ -1,0 +1,37 @@
+2026-12-20 12:02:57.715 [INFO] ===== 启动 Fushi Study Bridge 0.1.0（dataDir=C:\path\to\fushi-study-bridge\bridge\.smoke-data）=====
+2026-12-20 12:02:57.798 [INFO] 首次启动：已生成默认设置 C:\path\to\fushi-study-bridge\bridge\.smoke-data\settings.json（port=47831）
+2026-12-20 12:02:57.878 [INFO] 已注册全局热键：Ctrl+Alt+G（hotkey（带上下文））。
+2026-12-20 12:02:57.878 [INFO] 已注册全局热键：Ctrl+Alt+Shift+G（hotkeyCurrent（仅当前句））。
+2026-12-20 12:02:57.886 [INFO] WebSocket 服务已监听 ws://127.0.0.1:47831/ws（仅回环，token 已启用）。
+2026-12-20 12:02:58.312 [INFO] ===== 启动 Fushi Study Bridge 0.1.0（dataDir=C:\path\to\fushi-study-bridge\bridge\.smoke-data）=====
+2026-12-20 12:02:58.394 [INFO] 已加载设置 C:\path\to\fushi-study-bridge\bridge\.smoke-data\settings.json（port=62934, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
+2026-12-20 12:02:58.471 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F11（hotkey（带上下文））。
+2026-12-20 12:02:58.471 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F12（hotkeyCurrent（仅当前句））。
+2026-12-20 12:02:58.480 [INFO] WebSocket 服务已监听 ws://127.0.0.1:62934/ws（仅回环，token 已启用）。
+2026-12-20 12:02:58.617 [INFO] 收到触发：mode=context（带上下文）。
+2026-12-20 12:02:58.631 [INFO] 已找到 fushi_cli.exe（来源：registry）：C:\Fushi\fushi_cli.exe
+2026-12-20 12:02:58.717 [INFO] Fushi 状态读取成功：positionMs=660560, durationMs=1450954, playing=False, cueChars=8, hasSubtitleFile=True
+2026-12-20 12:02:58.741 [INFO] 已读取字幕文件 episode.ja.srt：367 条（format=srt, encoding=utf-8）
+2026-12-20 12:02:58.743 [INFO] 上下文选择：第 195 条，match=text，前 1 条、后 1 条。
+2026-12-20 12:02:58.755 [INFO] 没有已完成 hello 的扩展连接，prompt 未发送（将由上层复制到剪贴板）。
+2026-12-20 12:02:58.764 [INFO] 未连接扩展，prompt 已复制到剪贴板：id=cf109141-4eb2-4e32-8662-9d6ac698019a, mode=context, textChars=363。
+2026-12-20 12:02:58.867 [INFO] WebSocket 握手成功：连接 #1（来自 127.0.0.1:62937）。等待扩展 hello。
+2026-12-20 12:02:58.912 [INFO] 扩展 hello（连接 #1，version=0.1.0）
+2026-12-20 12:02:58.912 [INFO] 扩展已连接（连接 #1，version=0.1.0），当前已就绪客户端 1 个。
+2026-12-20 12:02:58.913 [INFO] 入站消息：hello（连接 #1, version=0.1.0）。
+2026-12-20 12:02:59.024 [INFO] 收到触发：mode=context（带上下文）。
+2026-12-20 12:02:59.029 [INFO] 已找到 fushi_cli.exe（来源：registry）：C:\Fushi\fushi_cli.exe
+2026-12-20 12:02:59.097 [INFO] Fushi 状态读取成功：positionMs=660560, durationMs=1450954, playing=False, cueChars=8, hasSubtitleFile=True
+2026-12-20 12:02:59.098 [INFO] 已读取字幕文件 episode.ja.srt：367 条（format=srt, encoding=utf-8）
+2026-12-20 12:02:59.099 [INFO] 上下文选择：第 195 条，match=text，前 1 条、后 1 条。
+2026-12-20 12:02:59.100 [INFO] prompt 已发送到扩展：id=20dc0603-3a2a-4cdf-93e2-ca9630d0e7d3, mode=context, 连接 #1, textChars=363
+2026-12-20 12:02:59.100 [INFO] prompt 已交给扩展：id=20dc0603-3a2a-4cdf-93e2-ca9630d0e7d3, mode=context, textChars=363, contextCues=2, truncated=False。
+2026-12-20 12:02:59.674 [INFO] 收到触发：mode=current（仅当前句）。
+2026-12-20 12:02:59.680 [INFO] 已找到 fushi_cli.exe（来源：registry）：C:\Fushi\fushi_cli.exe
+2026-12-20 12:02:59.755 [INFO] Fushi 状态读取成功：positionMs=660560, durationMs=1450954, playing=False, cueChars=8, hasSubtitleFile=True
+2026-12-20 12:02:59.755 [INFO] prompt 已发送到扩展：id=53509f94-ab2d-4173-a7e2-c45b8e49458c, mode=current, 连接 #1, textChars=328
+2026-12-20 12:02:59.755 [INFO] prompt 已交给扩展：id=53509f94-ab2d-4173-a7e2-c45b8e49458c, mode=current, textChars=328, contextCues=0, truncated=False。
+2026-12-20 12:02:59.759 [INFO] 入站消息：ack（id=53509f94-ab2d-4173-a7e2-c45b8e49458c, kind=accepted）。
+2026-12-20 12:02:59.759 [INFO] 入站消息：result（id=53509f94-ab2d-4173-a7e2-c45b8e49458c, ok=True, state=sent）。
+2026-12-20 12:02:59.828 [INFO] ===== 启动 Fushi Study Bridge 0.1.0（dataDir=C:\path\to\fushi-study-bridge\bridge\.smoke-data）=====
+2026-12-20 12:02:59.869 [INFO] 已有同数据目录的实例在运行，本次启动退出。

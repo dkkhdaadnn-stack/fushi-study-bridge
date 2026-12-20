@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fushi Study Bridge — 设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header class="page-hero">
+    <div class="hero-inner">
+      <img class="hero-icon" src="../assets/icons/icon128.png" width="56" height="56" alt="">
+      <div class="hero-copy">
+        <p class="eyebrow">FUSHI STUDY BRIDGE</p>
+        <h1>浮世学习桥 <span class="hero-version" id="versionBadge">v0.1.0</span></h1>
+        <p class="hero-sub">把 Fushi 学习助手生成的提示词，送进你已经登录的 DeepSeek 对话里。只在本机通信，不读取密码或 Cookie。</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="status-strip" aria-labelledby="statusHeading">
+      <div class="status-main">
+        <div class="status-line">
+          <h2 id="statusHeading">连接状态</h2>
+          <span id="statusPill" class="pill pill-unconfigured" role="status" aria-live="polite">
+            <span class="pill-dot" aria-hidden="true"></span>
+            <span id="statusLabel">尚未配置</span>
+          </span>
+        </div>
+        <p id="connectionDetail" class="status-detail">正在读取扩展状态…</p>
+        <p id="maskedUrl" class="masked-url"></p>
+      </div>
+      <div id="statusError" class="status-error" hidden>
+        <strong>最近错误</strong>
+        <span id="statusErrorText"></span>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="pairHeading">
+      <div class="section-head">
+        <span class="step-chip">1</span>
+        <div>
+          <h2 id="pairHeading">配对地址</h2>
+          <p class="section-sub">在系统托盘（或桌面助手窗口）点击「复制配对地址」，然后粘贴到这里。保存后会立刻重新连接。</p>
+        </div>
+      </div>
+
+      <form id="pairForm" novalidate autocomplete="off">
+        <label class="field-label" for="bridgeUrlInput">配对地址（bridgeUrl）</label>
+        <div class="input-row">
+          <input
+            id="bridgeUrlInput"
+            name="bridgeUrl"
+            type="password"
+            class="text-input"
+            placeholder="ws://127.0.0.1:47831/ws?token=…"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-describedby="urlHint fieldError fieldWarnings"
+          >
+          <button id="toggleVisibility" class="btn btn-ghost btn-reveal" type="button" aria-pressed="false" aria-label="显示配对地址">显示</button>
+        </div>
+        <p id="urlHint" class="hint">完整地址形如 <code>ws://127.0.0.1:47831/ws?token=…</code>；仅允许本机回环地址（<code>127.0.0.1</code> 或 <code>localhost</code>）。令牌只保存在本机 <code>chrome.storage.local</code>。</p>
+        <p id="fieldError" class="field-message field-error" role="alert" hidden></p>
+        <p id="fieldWarnings" class="field-message field-warning" hidden></p>
+
+        <label class="check-row" for="focusDeepSeek">
+          <input id="focusDeepSeek" type="checkbox" checked>
+          <span class="check-copy">
+            <strong>发送时切换到 DeepSeek 标签页（推荐）</strong>
+            <span>关闭后会在后台标签页里尝试写入并发送。部分系统会限制后台页面的输入焦点，导致发送失败或回退到手动发送；提示词仍会保留在输入框里。</span>
+          </span>
+        </label>
+
+        <div class="form-actions">
+          <button id="saveButton" class="btn btn-primary" type="submit">保存并重连</button>
+          <button id="clearButton" class="btn btn-ghost" type="button">清除配对</button>
+          <span id="saveState" class="save-state" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="usageHeading">
+      <div class="section-head">
+        <span class="step-chip">2</span>
+        <div>
+          <h2 id="usageHeading">使用说明</h2>
+          <p class="section-sub">扩展不会主动发送任何内容——只有收到热键产生的 <code>prompt</code> 消息才会写入并发送。</p>
+        </div>
+      </div>
+      <div class="usage-grid">
+        <div class="usage-block">
+          <h3>首次配置</h3>
+          <ol class="steps">
+            <li>启动 Fushi Study Bridge 托盘助手（它会在 <code>127.0.0.1:47831</code> 等待扩展连接）。</li>
+            <li>点击托盘菜单里的「复制配对地址」，粘贴到上面的输入框，点击「保存并重连」。</li>
+            <li>状态变为 <strong>已连接</strong>，工具栏图标出现绿色 <code>ON</code> 角标。</li>
+            <li>在 Edge 中打开 <code>https://chat.deepseek.com</code> 并<strong>手动登录</strong>。</li>
+          </ol>
+        </div>
+        <div class="usage-block">
+          <h3>日常使用</h3>
+          <ol class="steps">
+            <li>正在播放 Fushi 里的学习内容时，按热键（默认 <code>Ctrl+Alt+G</code>，仅当前句为 <code>Ctrl+Alt+Shift+G</code>，以助手设置为准）。</li>
+            <li>扩展收到提示词后，会填入已打开的 DeepSeek 标签页输入框并自动发送；没有 DeepSeek 标签页时会自动打开一个。</li>
+            <li>DeepSeek 正在生成时会回复「已排队」，等它空闲后自动发送，不会连续点击。</li>
+            <li>如果失败，提示词会尽量保留在输入框中，并在此页和弹窗显示最近错误。</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="privacyHeading">
+      <div class="section-head">
+        <span class="step-chip">3</span>
+        <div>
+          <h2 id="privacyHeading">权限与隐私</h2>
+          <p class="section-sub">只申请完成本职工作所需的最小权限。</p>
+        </div>
+      </div>
+      <div class="privacy-grid">
+        <ul class="permission-list">
+          <li><code>storage</code><span>保存配对地址、焦点选项与最近错误到本机扩展存储。</span></li>
+          <li><code>tabs</code><span>查找、切换或打开 <code>chat.deepseek.com</code> 标签页，并记录上次使用的标签页。</span></li>
+          <li><code>alarms</code><span>作为 MV3 Service Worker 的兜底唤醒，断线后自动重连。</span></li>
+          <li><code>scripting</code><span>对安装扩展前就已打开的 DeepSeek 标签页补注入内容脚本。</span></li>
+          <li><code>https://chat.deepseek.com/*</code><span>唯一站点权限：读取输入框、写入提示词并触发发送按钮 / Enter。</span></li>
+        </ul>
+        <div class="privacy-note">
+          <h3>不会做的事</h3>
+          <ul class="plain-list">
+            <li>不申请 <code>cookies</code>、<code>webRequest</code>、<code>debugger</code>、剪贴板读取等权限。</li>
+            <li>不读取 Cookie、密码、登录令牌，不绕过登录或验证码；需要登录 / 人机验证时只会提示你手动完成。</li>
+            <li>配对令牌只发送到本机回环 WebSocket；填入非 <code>127.0.0.1</code> / <code>localhost</code> 的地址会被拒绝。</li>
+            <li>不会在无人操作时自动发送任何内容。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="helpHeading">
+      <div class="section-head">
+        <span class="step-chip">?</span>
+        <div>
+          <h2 id="helpHeading">故障排查</h2>
+          <p class="section-sub">先看弹窗里的「最近错误」，再对照下面的情况。</p>
+        </div>
+      </div>
+      <dl class="faq">
+        <div>
+          <dt>角标是 <code>!</code>，提示无法连接桌面助手</dt>
+          <dd>确认托盘助手正在运行；重新从托盘复制配对地址并保存；检查助手设置里的端口是否为 47831。</dd>
+        </div>
+        <div>
+          <dt>角标是 <code>…</code> 一直不变</dt>
+          <dd>配对地址的端口 / token 与助手不一致，或助手只监听了另一个端口。重新复制配对地址再保存。</dd>
+        </div>
+        <div>
+          <dt>返回「未找到输入框」或「需要登录 / 人机验证」</dt>
+          <dd>切到 DeepSeek 标签页，手动完成登录或验证，确认能看到聊天输入框后，再按一次热键。扩展不会代填登录信息。</dd>
+        </div>
+        <div>
+          <dt>提示词已写入但没有自动发出</dt>
+          <dd>页面结构可能已更新，扩展无法确认发送成功时会保留输入框内容。请手动按 Enter 或点击发送。DeepSeek 正在生成时也会先排队等待；超过等待上限会返回错误并保留文本。</dd>
+        </div>
+        <div>
+          <dt>刚安装 / 重新加载扩展后，旧标签页不响应</dt>
+          <dd>扩展会尝试自动补注入内容脚本；若仍失败，刷新一次 <code>chat.deepseek.com</code> 即可。无需重新登录。</dd>
+        </div>
+      </dl>
+    </section>
+
+    <footer class="page-footer">
+      <p>Fushi Study Bridge 扩展 <span id="footerVersion">v0.1.0</span> · 协议版本 0.1.0 · 仅用于本机学习辅助</p>
+      <p>遇到无法解决的问题，请在托盘助手或项目目录查看日志；不要把手里的配对 token 发给他人。</p>
+    </footer>
+  </main>
+
+  <script src="../src/shared/constants.js"></script>
+  <script src="../src/shared/url.js"></script>
+  <script src="../src/shared/status.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

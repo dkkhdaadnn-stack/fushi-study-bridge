@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepSeek - Into the Unknown</title>
+  <style>
+    :root { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --indigo: #4f46e5; --indigo-soft: #eef2ff; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      background: #f8fafc; color: var(--ink); font-size: 14px;
+    }
+    #app { min-height: 100vh; display: flex; flex-direction: column; }
+    .mock-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 22px; background: #fff; border-bottom: 1px solid var(--line);
+    }
+    .mock-logo { font-weight: 700; font-size: 18px; letter-spacing: -0.03em; color: #1e3a8a; }
+    .mock-badge {
+      font-size: 11px; font-weight: 600; color: #92400e; background: #fffbeb;
+      border: 1px solid #fde68a; border-radius: 999px; padding: 3px 9px;
+    }
+    .chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .messages { flex: 1; overflow-y: auto; padding: 26px 22px 12px; }
+    .msg { display: flex; margin-bottom: 14px; }
+    .msg.user { justify-content: flex-end; }
+    .bubble { max-width: 72%; padding: 10px 14px; border-radius: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .msg.user .bubble { background: var(--indigo-soft); border: 1px solid #c7d2fe; border-bottom-right-radius: 4px; }
+    .msg.assistant .bubble { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+    .composer-wrap { padding: 10px 22px 22px; }
+    .mock-composer {
+      max-width: 800px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1;
+      border-radius: 18px; padding: 12px 12px 9px; box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+    }
+    .mock-composer:focus-within { border-color: #818cf8; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14), 0 6px 24px rgba(15, 23, 42, 0.06); }
+    .mock-input {
+      display: block; width: 100%; border: 0; outline: 0; resize: none; background: transparent;
+      font: inherit; font-size: 15px; line-height: 1.6; color: var(--ink); padding: 4px 6px 8px;
+      min-height: 68px; max-height: 240px;
+    }
+    .mock-input::placeholder { color: #94a3b8; }
+    .mock-editor { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .mock-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-top: 5px; }
+    .pill-btn {
+      font: inherit; font-size: 12px; font-weight: 600; color: #475569; background: #f8fafc;
+      border: 1px solid #e2e8f0; border-radius: 999px; padding: 5px 10px; cursor: pointer;
+    }
+    .icon-btn {
+      width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 50%; border: 0; background: transparent; color: #475569; cursor: pointer; padding: 0;
+    }
+    .icon-btn:hover { background: #f1f5f9; }
+    .icon-btn.send { color: #fff; background: var(--indigo); }
+    .icon-btn.send:hover { background: #4338ca; }
+    .icon-btn.stop { color: #fff; background: #0f172a; }
+    .icon-btn[aria-disabled="true"] { opacity: 0.42; cursor: default; }
+    .icon-btn[hidden] { display: none !important; }
+    .text-send {
+      font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: var(--indigo);
+      border: 0; border-radius: 999px; padding: 7px 15px; cursor: pointer;
+    }
+    .text-send[disabled], .text-send[aria-disabled="true"] { opacity: 0.42; cursor: default; }
+    .login-card, .captcha-box, .loading-box {
+      max-width: 420px; margin: 60px auto; background: #fff; border: 1px solid var(--line);
+      border-radius: 18px; padding: 28px; text-align: center; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.07);
+    }
+    .login-card h2, .captcha-box h2 { margin: 0 0 8px; font-size: 20px; }
+    .login-card p, .captcha-box p, .loading-box p { color: var(--muted); margin: 0 0 18px; }
+    .login-card input {
+      display: block; width: 100%; margin-bottom: 10px; padding: 10px 12px; font: inherit;
+      border: 1px solid #cbd5e1; border-radius: 10px;
+    }
+    .login-card button { width: 100%; margin-top: 6px; padding: 10px; font: inherit; font-weight: 600; color: #fff; background: var(--indigo); border: 0; border-radius: 10px; }
+    .captcha-box iframe { display: block; width: 100%; height: 80px; border: 1px dashed #cbd5e1; border-radius: 8px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="mock-header">
+      <div class="mock-logo">deepseek</div>
+      <div class="mock-badge">MOCK · 本地测试页面（非真实 DeepSeek）</div>
+    </header>
+    <main class="chat">
+      <div id="messages" class="messages"></div>
+      <div id="composer-root" class="composer-wrap"></div>
+    </main>
+  </div>
+  <script>
+/* MOCK_SCRIPT_PLACEHOLDER */
+  </script>
+</body>
+</html>

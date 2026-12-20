@@ -1,0 +1,51 @@
+# Changelog
+
+本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
+
+## [0.1.0] - 2026-12-20
+
+首个公开版本。
+
+### 核心功能
+
+- **Windows 托盘助手（.NET 6 自包含、win-x64）**：全局热键、单实例、只读 Fushi CLI、SRT/ASS 文本上下文、可自定义提示词模板、可录制快捷键、本地 WebSocket 服务、本地日志。
+- **Edge / Chromium Manifest V3 扩展**：只连接 `127.0.0.1` 回环 WebSocket；把提示词写入已登录的 `chat.deepseek.com` 输入框并发送，串行排队、ack/result 回执与错误提示。
+- **两种发送模式**：带前后文（默认 `Ctrl+Alt+G`）与仅当前句（默认 `Ctrl+Alt+Shift+G`）；支持从托盘菜单或扩展 popup 触发。
+- **未连接扩展时**：完整提示词自动复制到剪贴板并给出提示，可直接手动粘贴到 DeepSeek。
+
+### 界面与使用体验
+
+- 自绘圆角托盘右键菜单：应用状态头（连接状态/版本）、矢量图标、热键徽标、悬停高亮、「退出」红色警示、↑/↓/Enter/Esc 键盘操作、点击外部关闭。
+- 提示词编辑窗口：单一提示词模板输入框 + 示例数据实时预览 + 字符计数 + 恢复默认模板。
+- 快捷键录制窗口：支持单修饰键与编辑类快捷键（如 `Ctrl+Z`），冲突或不生效时会提示。
+- 自绘蓝底金环白 F 应用图标，同时用于托盘、exe 与快捷方式。
+- 托盘图标会出现在 Windows 11 的 `^` 隐藏图标面板；安装说明中给出固定到任务栏的方法。
+
+### 修复与健壮性
+
+- 修复从低完整性/沙箱目录运行 exe 时日志不写、托盘图标不注册的问题说明与安装路径建议（请使用 `%LOCALAPPDATA%\Programs\FushiStudyBridge\` 的安装副本）。
+- 移除“附加提示词”功能：提示词只由 `promptTemplate` 生成，减少重复配置；旧 `extraPrompt` 字段会被忽略并在下次保存时移除。
+- 移除“打开设置文件夹”托盘菜单项；保存失败提示改为直接显示数据目录路径。
+- 修复单个 `Ctrl`/`Alt`/`Shift` 与编辑快捷键在录制框中被提前吞掉的问题（详见 `docs/2026-12-20-hotkey-recording-fix.md`）。
+- 针对真实 DeepSeek 输入框变为 `<textarea name="search">` 的 DOM 变化调整选择器与打分逻辑（详见 `docs/2026-12-20-live-dom-hotfix.md`）。
+- 提示词单次占位符替换、CRLF/空行清理、12000 字符上限与安全截断；超长上下文优先丢弃，不拆 UTF-16 代理对。
+
+### 测试与验证
+
+- 托盘助手：**95 passed / 0 failed / 0 skipped**（`--live`，含 2 个只读 LIVE 测试）；不带 `--live` 为 93 passed + 2 skipped。
+- 扩展：**83 passed** 单元/契约/静态测试；隔离 Edge 浏览器测试 **25 passed**。
+- 联合端到端（真实发布 exe + 真实扩展 + 本地 mock DeepSeek）：**13 项检查全过**。
+- 真实已登录 DeepSeek 网页完成过实况发送（`ack` → `result state=sent`，页面出现解析回答）；真实 Fushi `3.4.2` 只读 CLI 已实机验证。
+
+### 发布与合规
+
+- 新增 MIT [LICENSE](LICENSE)、[SECURITY.md](SECURITY.md)、[CONTRIBUTING.md](CONTRIBUTING.md)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/compliance.md](docs/compliance.md)。
+- 公开仓库及 Release 不含真实账号信息、token、字幕原文/真实字幕文件名、个人路径与用户设置；测试与日志中的本机信息已脱敏。
+- Release 附件包含完整包、独立 exe、扩展 zip 与 `SHA256SUMS.txt`。
+
+### 已知限制
+
+见 [README 的已知限制与排障](README.md#7-已知限制与排障) 与 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md)。
+
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.1.0

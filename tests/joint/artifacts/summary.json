@@ -1,0 +1,74 @@
+{
+  "ranAt": "2026-12-20T10:03:10.861Z",
+  "elapsedMs": 5439,
+  "bridge": "published bridge/publish/FushiStudyBridge.exe (real process)",
+  "extension": "extension/ loaded in isolated headless Edge",
+  "fushiCliFixture": "fake CLI success scenario (synthetic cue/subtitle) + real bridge pipeline",
+  "deepSeekTarget": "CDP mock page (not real DeepSeek)",
+  "checks": [
+    {
+      "name": "published bridge starts and listens on loopback with ephemeral port",
+      "ok": true
+    },
+    {
+      "name": "extension service worker loaded and reports its id",
+      "ok": true
+    },
+    {
+      "name": "real bridge handshake: extension reaches connected state with server= FushiStudyBridge",
+      "ok": true
+    },
+    {
+      "name": "bridge sees extension hello (real WebSocket, not mock)",
+      "ok": true
+    },
+    {
+      "name": "extension badge is ON",
+      "ok": true
+    },
+    {
+      "name": "WM_HOTKEY id=1 was posted to FushiStudyBridge.HotkeyWindow",
+      "ok": true
+    },
+    {
+      "name": "bridge → extension → mock DeepSeek: exactly one prompt sent",
+      "ok": true
+    },
+    {
+      "name": "sent prompt contains default teacher template and real-with-context content",
+      "ok": true
+    },
+    {
+      "name": "mock composer was cleared after send and input was not polluted by direct writes",
+      "ok": true
+    },
+    {
+      "name": "extension reports result state=sent and empty queue",
+      "ok": true
+    },
+    {
+      "name": "WM_HOTKEY id=2 was posted",
+      "ok": true
+    },
+    {
+      "name": "current-only prompt omits context but keeps current sentence",
+      "ok": true
+    },
+    {
+      "name": "bridge log has no prompt text or token",
+      "ok": true
+    }
+  ],
+  "prompt1": {
+    "chars": 346,
+    "hasContext": true,
+    "hasTemplate": true,
+    "sentCount": 1
+  },
+  "prompt2": {
+    "chars": 320,
+    "hasContext": false,
+    "hasTemplate": true,
+    "sentCount": 2
+  }
+}
