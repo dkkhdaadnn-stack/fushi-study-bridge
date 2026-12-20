@@ -42,10 +42,11 @@
 - 新增 MIT [LICENSE](LICENSE)、[SECURITY.md](SECURITY.md)、[CONTRIBUTING.md](CONTRIBUTING.md)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/compliance.md](docs/compliance.md)。
 - 公开仓库及 Release 不含真实账号信息、token、字幕原文/真实字幕文件名、个人路径与用户设置；测试与日志中的本机信息已脱敏。
 - Release 附件包含完整包、独立 exe、扩展 zip 与 `SHA256SUMS.txt`。
+- README 精简为更易读的入门介绍，并在结尾加入对 Fushi 的致谢。
 
 ### 已知限制
 
-见 [README 的已知限制与排障](README.md#7-已知限制与排障) 与 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md)。
+见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
 [Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.1.0

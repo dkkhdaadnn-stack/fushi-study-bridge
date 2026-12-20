@@ -28,7 +28,7 @@ node tests/check-syntax.mjs
 node tests/browser/run.mjs
 ```
 
-发布构建见 [`README.md` 的开发/重新构建](README.md#开发重新构建) 与 [`bridge/README.md`](bridge/README.md)。
+发布构建见 [`bridge/README.md` 的「3. 构建与发布」](bridge/README.md#3-构建与发布)。
 
 ## 改动约定
 
