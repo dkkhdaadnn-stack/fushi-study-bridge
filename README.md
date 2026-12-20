@@ -104,4 +104,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 ## 致谢
 
-感谢 **Fushi** 和开发者做出好用的日语学习工具
+感谢 **Fushi** 和开发者做出好用的日语学习工具https://github.com/hajisensai/Fushi
