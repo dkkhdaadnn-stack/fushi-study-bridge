@@ -104,6 +104,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 ## 致谢
 
-感谢 **Fushi** 和它的开发者做出这么好用的日语学习工具，并提供只读 CLI，让这个项目能在一句一句看字幕的时候帮上忙，而不去打扰 Fushi 本身。
-
-也谢谢每一位使用、反馈和建议的朋友。
+感谢 **Fushi** 和开发者做出好用的日语学习工具
