@@ -241,6 +241,39 @@ code {
   margin-bottom: 1px;
 }
 
+/* ---------- version mismatch hint ---------- */
+
+.version-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--amber-line);
+  border-radius: 12px;
+  background: var(--amber-bg);
+  color: #7a3e08;
+}
+
+.version-hint-copy { min-width: 0; }
+
+.version-hint-copy strong {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.version-hint-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.version-hint .btn { flex: none; background: #fff; }
+
 .pill {
   display: inline-flex;
   align-items: center;

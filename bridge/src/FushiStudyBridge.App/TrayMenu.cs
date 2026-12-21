@@ -206,7 +206,7 @@ internal sealed class TrayMenu : Form
         MaximumSize = Size;
     }
 
-    public void SetConnectionState(TrayConnectionState state, int clientCount = 0)
+    public void SetConnectionState(TrayConnectionState state, int clientCount = 0, string? versionNotice = null)
     {
         var (text, color) = state switch
         {
@@ -216,6 +216,12 @@ internal sealed class TrayMenu : Form
             TrayConnectionState.ServerError => ("服务未启动 · 请查看日志", TrayMenuPalette.Error),
             _ => ("等待扩展连接", TrayMenuPalette.Waiting),
         };
+
+        if (state == TrayConnectionState.Connected && !string.IsNullOrWhiteSpace(versionNotice))
+        {
+            text = versionNotice!;
+            color = TrayMenuPalette.Waiting;
+        }
 
         if (_statusText == text && _statusColor == color)
         {

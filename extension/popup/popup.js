@@ -5,7 +5,7 @@
   var C = globalThis.FushiCore || {};
   var MSG = C.MSG || {};
   var STORAGE_KEYS = C.STORAGE_KEYS || {};
-  var VERSION = C.VERSION || '0.4.2';
+  var VERSION = C.VERSION || '0.4.3';
   var connectionLabel = C.connectionLabel || function (status) { return status || '未知状态'; };
 
   var PHASE_LABELS = {
@@ -51,6 +51,9 @@
     errorTime: $('errorTime'),
     errorText: $('errorText'),
     clearError: $('clearError'),
+    versionHint: $('versionHint'),
+    versionHintText: $('versionHintText'),
+    reloadExtension: $('reloadExtension'),
     openDeepSeek: $('openDeepSeek'),
     reconnect: $('reconnect'),
     openOptions: $('openOptions')
@@ -137,6 +140,20 @@
     setText(els.serverInfo, serverText);
     els.serverInfo.title = serverText;
 
+    var mismatch = status === 'connected' && C.versionMismatchNotice
+      ? C.versionMismatchNotice(state.version || VERSION, conn.serverVersion || '')
+      : null;
+    if (mismatch) {
+      setText(els.versionHintText, mismatch.text);
+      els.versionHint.hidden = false;
+      els.reloadExtension.hidden = !mismatch.canReload;
+      els.reloadExtension.disabled = actionBusy;
+    } else {
+      setText(els.versionHintText, '');
+      els.versionHint.hidden = true;
+      els.reloadExtension.hidden = true;
+    }
+
     var results = Array.isArray(state.recentResults) ? state.recentResults : [];
     if (results.length) {
       var latest = results[0];
@@ -184,6 +201,7 @@
 
     els.reconnect.disabled = actionBusy;
     els.openDeepSeek.disabled = actionBusy;
+    if (!els.reloadExtension.hidden) els.reloadExtension.disabled = actionBusy;
   }
 
   async function refresh() {
@@ -246,6 +264,15 @@
 
   els.setupButton.addEventListener('click', function () {
     chrome.runtime.openOptionsPage();
+  });
+
+  els.reloadExtension.addEventListener('click', function () {
+    try {
+      transient('正在重新加载扩展…');
+      chrome.runtime.reload();
+    } catch (_err) {
+      transient('重新加载失败，请到 edge://extensions 手动重新加载扩展。');
+    }
   });
 
   els.clearError.addEventListener('click', function () {

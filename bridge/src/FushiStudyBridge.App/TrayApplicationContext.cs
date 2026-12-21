@@ -29,8 +29,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private string? _serverError;
     private bool _shutdown;
     private bool _reloading;
+    private bool _startupFinished;
+    private string? _announcedVersionMismatchKey;
+    private VersionMismatchNotice? _versionMismatch;
 
     private sealed record StartupNote(string Message, BridgeBalloonKind Kind, BridgeBalloonCategory Category);
+
+    private sealed record VersionMismatchNotice(string ExtensionVersion, string Header, string Tooltip, string Balloon, string Log);
 
     public TrayApplicationContext(string dataDir, BridgeLogger logger, string? dataDirArgumentError = null)
     {
@@ -151,28 +156,34 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void OnStartupTimerTick(object? sender, EventArgs e)
     {
         _startupTimer.Stop();
-        var visibleNotes = _startupNotes.Where(note => _settings.IsBalloonCategoryEnabled(note.Category)).ToList();
-        if (visibleNotes.Count == 0 || _shutdown)
+        if (_shutdown)
         {
             return;
         }
 
-        var worst = BridgeBalloonKind.Info;
-        var worstCategory = BridgeBalloonCategory.Startup;
-        foreach (var note in visibleNotes)
+        var visibleNotes = _startupNotes.Where(note => _settings.IsBalloonCategoryEnabled(note.Category)).ToList();
+        if (visibleNotes.Count > 0)
         {
-            if (note.Kind > worst)
+            var worst = BridgeBalloonKind.Info;
+            var worstCategory = BridgeBalloonCategory.Startup;
+            foreach (var note in visibleNotes)
             {
-                worst = note.Kind;
-                worstCategory = note.Category;
+                if (note.Kind > worst)
+                {
+                    worst = note.Kind;
+                    worstCategory = note.Category;
+                }
             }
+
+            var title = worst == BridgeBalloonKind.Info
+                ? (_createdNew ? "Fushi Study Bridge 已启动" : "Fushi Study Bridge")
+                : "Fushi Study Bridge 启动提示";
+            var message = string.Join(" ", visibleNotes.Select(note => note.Message));
+            _ui.ShowBalloon(title, message, worst, worstCategory);
         }
 
-        var title = worst == BridgeBalloonKind.Info
-            ? (_createdNew ? "Fushi Study Bridge 已启动" : "Fushi Study Bridge")
-            : "Fushi Study Bridge 启动提示";
-        var message = string.Join(" ", visibleNotes.Select(note => note.Message));
-        _ui.ShowBalloon(title, message, worst, worstCategory);
+        _startupFinished = true;
+        MaybeAnnounceVersionMismatch();
     }
 
     private void OnServerConnectionStateChanged()
@@ -188,6 +199,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         var count = _server.HelloedClientCount;
+        var mismatch = count > 0 ? ComputeVersionMismatch() : null;
+        _versionMismatch = mismatch;
         if (_serverError != null)
         {
             _notifyIcon.Text = Clip("Fushi Study Bridge · 服务未启动", 63);
@@ -195,14 +208,85 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         else if (count > 0)
         {
-            _notifyIcon.Text = Clip("Fushi Study Bridge · 已连接扩展", 63);
-            _menu.SetConnectionState(TrayConnectionState.Connected, count);
+            _notifyIcon.Text = Clip(mismatch?.Tooltip ?? "Fushi Study Bridge · 已连接扩展", 63);
+            _menu.SetConnectionState(TrayConnectionState.Connected, count, mismatch?.Header);
         }
         else
         {
             _notifyIcon.Text = Clip("Fushi Study Bridge · 等待扩展连接", 63);
             _menu.SetConnectionState(TrayConnectionState.Waiting);
         }
+
+        MaybeAnnounceVersionMismatch();
+    }
+
+    /// <summary>
+    /// 根据已 hello 连接的扩展版本判断是否与助手版本不一致；旧版扩展优先提示重新加载扩展，
+    /// 新版扩展优先提示升级助手。未报告版本或版本相同时返回 null。
+    /// </summary>
+    private VersionMismatchNotice? ComputeVersionMismatch()
+    {
+        foreach (var version in _server.HelloedClientVersions)
+        {
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                continue;
+            }
+
+            var cmp = BridgeVersion.Compare(version, BridgeInfo.Version);
+            if (cmp == 0)
+            {
+                continue;
+            }
+
+            if (cmp < 0)
+            {
+                return new VersionMismatchNotice(
+                    version,
+                    $"已连接扩展 {version} · 请重新加载扩展",
+                    $"Fushi Study Bridge · 扩展 {version} 较旧，请重新加载扩展",
+                    $"扩展 {version} 比托盘助手 {BridgeInfo.Version} 旧。请打开 edge://extensions，点一次「重新加载」；若仍提示，请安装新版扩展。",
+                    $"扩展版本不一致：扩展 {version} 较旧，助手 {BridgeInfo.Version}。请在 edge://extensions 重新加载扩展。");
+            }
+
+            if (cmp > 0)
+            {
+                return new VersionMismatchNotice(
+                    version,
+                    $"已连接扩展 {version} · 请升级托盘助手",
+                    $"Fushi Study Bridge · 扩展 {version} 较新，请升级助手",
+                    $"扩展 {version} 比托盘助手 {BridgeInfo.Version} 新。请安装新版托盘助手（或重新加载与助手同版本的扩展文件）。",
+                    $"扩展版本不一致：扩展 {version} 较新，助手 {BridgeInfo.Version}。请升级托盘助手或恢复与助手同版本的扩展。");
+            }
+
+            return new VersionMismatchNotice(
+                version,
+                $"已连接扩展 {version} · 版本与助手不一致",
+                $"Fushi Study Bridge · 扩展 {version} 与助手版本不一致",
+                $"扩展 {version} 与托盘助手 {BridgeInfo.Version} 版本不一致。请同步更新托盘助手与扩展，并在 edge://extensions 重新加载扩展。",
+                $"扩展版本不一致：扩展 {version}，助手 {BridgeInfo.Version}（无法比较）。请同步更新并重新加载扩展。");
+        }
+
+        return null;
+    }
+
+    /// <summary>每个不一致的扩展版本在每个助手会话内只写一次 WARN + 弹一次提醒气泡（启动提示结束后才发）。</summary>
+    private void MaybeAnnounceVersionMismatch()
+    {
+        if (_shutdown || !_startupFinished || _versionMismatch == null)
+        {
+            return;
+        }
+
+        var mismatch = _versionMismatch;
+        if (_announcedVersionMismatchKey == mismatch.ExtensionVersion)
+        {
+            return;
+        }
+
+        _announcedVersionMismatchKey = mismatch.ExtensionVersion;
+        _logger.Warn(mismatch.Log);
+        _ui.ShowBalloon("扩展版本不一致", mismatch.Balloon, BridgeBalloonKind.Warning, BridgeBalloonCategory.Warning);
     }
 
     private void RefreshMenuLabels()

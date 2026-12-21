@@ -193,3 +193,43 @@ notes，先按各自分类过滤，再聚合显示；聚合气泡的分类取最
 分类与总开关只属于托盘助手：不经过 WebSocket，不保存在扩展存储里，扩展设置页也不显示它们。
 托盘助手未运行或扩展未连接时仍按 `settings.json` 中的值工作；0.2.0 扩展可能仍会发送
 `set-notifications`，0.3.0 起助手按“未知 type 忽略”。
+
+## 扩展与助手版本不一致提示（0.4.3）
+
+Edge 加载的是安装目录/解压目录里的扩展副本；替换安装目录里的文件后，已加载的扩展不会
+自动热重载。`hello.version`（扩展版本）与 `ready.version`（助手版本）因此也被用于双向提示，
+不新增消息类型、不拒绝握手、不阻塞收发。
+
+- 助手侧：`BridgeWebSocketServer.HelloedClientVersions` 暴露已 hello 客户端的去重版本；
+  `TrayApplicationContext.ComputeVersionMismatch` 用 `BridgeVersion.Compare`（三段数字，
+  忽略 `-`/`+` 后缀）判断每个版本。旧扩展在托盘菜单状态行显示琥珀色的
+  `已连接扩展 0.4.2 · 请重新加载扩展`，较新的扩展显示 `请升级托盘助手`；tooltip 同步提示。
+  `MaybeAnnounceVersionMismatch` 在启动提示结束后按“扩展版本”去重：同一助手会话内每个
+  不一致版本只写一次 WARN、弹一次「提醒与警告」气泡（若该分类或总开关关闭则只留状态行与日志）。
+  版本对齐后状态行恢复，若之后又出现新的不一致版本仍会单独提示一次。
+- 扩展侧：`status.js` 提供纯函数 `compareVersions` / `versionMismatchNotice`；弹窗与设置页
+  在 connected 且有 `serverVersion` 时渲染黄色「版本不一致」提示条。扩展较旧时显示
+  「重新加载扩展」按钮（调用 `chrome.runtime.reload()`）；扩展较新时提示升级托盘助手且不显示
+  会误导的重新加载按钮；版本相同/尚未 ready/断开后自动隐藏。旧版扩展没有该 UI，但助手侧
+  仍能提示。
+
+## 测试与持续集成
+
+- **核心/单元测试**：`bridge/tests/FushiStudyBridge.Tests`（自包含运行器，零第三方依赖）；
+  非 LIVE 时 96 项（94 passed + 2 skipped）；LIVE 只读测试需要 Fushi 正在播放带字幕的视频。
+- **固定集成测试**：`bridge/tests/FushiStudyBridge.IntegrationTests`（WinForms + 真实
+  `TrayApplicationContext`/WebSocket + 发布 exe/`FakeFushiCli`/`WM_HOTKEY`）：
+  `version-compare` 版本比较；`icon-assets` 检查 `extension/assets/icons` 与
+  `TrayIconFactory.RenderBitmap` 逐像素一致；`version-mismatch-ui` 验证旧/同/新三种版本下的
+  托盘状态行、tooltip、WARN 只提示一次；`popup-settings-save` 三轮真实保存与主/分类控件联动；
+  `category-gates` 在发布 exe 上用 `WM_HOTKEY` 验证关闭发送结果/警告/错误/总开关时的跳过日志与
+  实际行为。需先 publish exe，命令见 `bridge/README.md` §13.1。
+- **扩展测试**：`tests/*.test.js` 纯 Node 单元/契约/静态测试；`tests/browser/run.mjs` 在隔离
+  Edge headless profile 中跑端到端（含 T21 版本不一致提示条/按钮/对齐后隐藏）；`tools/package.mjs`
+  零依赖打包。
+- **CI** `.github/workflows/ci.yml`：`bridge` 任务依次运行版本一致性检查、构建、核心测试、
+  publish、固定集成测试与联合端到端；`extension` 任务运行语法/单元/契约测试、打包、校验 zip
+  与源码逐文件 SHA-256 一致，并在解压后的包内运行完整隔离 Edge 套件。
+- **版本维护**：`node scripts/version.mjs check` 校验代码、配置、测试与当前文档的版本引用；
+  `node scripts/version.mjs set x.y.z` 批量更新当前版本号（历史 CHANGELOG、证据与
+  `bridge/README.md` 人工核对）。CI 在构建前执行 `check`。

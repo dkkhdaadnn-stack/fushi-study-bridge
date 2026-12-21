@@ -2,6 +2,30 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.4.3] - 2026-12-21
+
+### 扩展与助手版本不一致提示
+
+- **助手侧（旧版扩展也能看到）**：`BridgeWebSocketServer` 暴露已 hello 连接的版本，`TrayApplicationContext` 用新增的 `BridgeVersion.Compare` 与助手版本比较。扩展较旧时托盘菜单状态行变为琥珀色 `已连接扩展 0.4.2 · 请重新加载扩展`，tooltip 同步显示 `扩展 0.4.2 较旧，请重新加载扩展`；扩展较新时为 `请升级托盘助手`；版本非三段式时显示 `版本与助手不一致`。收发与配对不受影响。
+- 每个不一致的扩展版本在每个助手会话内只写一次 WARN 日志、弹一次「提醒与警告」气泡（仍受弹窗设置分类/总开关控制；气泡关闭后状态行与日志仍在）；同一版本重复重连不重复提示。
+- **扩展侧（0.4.3+）**：`src/shared/status.js` 新增纯函数 `compareVersions` / `versionMismatchNotice`；弹窗与设置页在已连接且版本不同时显示黄色「版本不一致」提示条。扩展较旧时显示「重新加载扩展」按钮（`chrome.runtime.reload()`），扩展较新时提示升级托盘助手且不显示容易误导的重新加载按钮；版本相同/尚未 ready/断开后自动隐藏。旧版扩展没有提示条，但助手侧仍会提示。
+- 复用握手已有的 `hello.version` 与 `ready.version`，不新增消息类型、不拒绝握手；旧扩展（如 0.4.1/0.4.2/0.3.0）无需升级即可被助手识别并提示重新加载。
+
+### 固定集成测试、版本检查与 CI
+
+- 新增 `bridge/tests/FushiStudyBridge.IntegrationTests`（零第三方依赖，5 项）：`version-compare` 版本比较；`icon-assets` 逐像素检查 16/32/48/128/1024 扩展图标与 `TrayIconFactory.RenderBitmap` 同源；`version-mismatch-ui` 用真实助手 + 真实 WebSocket 服务验证旧/同/新版本下的状态行、tooltip、WARN 次数（1→1→1→2）；`popup-settings-save` 三轮真实对话框保存与主/分类联动；`category-gates` 用发布 exe + `FakeFushiCli` + `WM_HOTKEY` 验证关闭发送结果/提醒与警告/失败与错误/总开关时的跳过日志与实际行为。
+- 新增 `scripts/version.mjs`：`check` 校验代码、配置、测试与当前文档的版本引用一致（CI 强制执行）；`set x.y.z` 批量更新当前版本号，CHANGELOG/证据/README 历史引用人工核对。
+- 新增 `.github/workflows/ci.yml`：`bridge` 任务运行版本检查、Release 构建、96 项核心测试、publish、5 项固定集成测试、联合端到端；`extension` 任务运行语法/单元/契约测试、打包、zip 与源码逐文件 SHA-256 校验，并在解压后的包内运行完整隔离 Edge 套件。
+- 本次环境稳定性修复：`TrayMenuProbe` 跟进 `SetConnectionState` 新签名并新增 `tray-menu-preview-version-mismatch.png`；`TrayMenu` / 托盘图标的 0.4.2 外观不变。
+
+### 验证
+
+- 托盘助手：Release 构建 0 warning / 0 error；非 LIVE 测试 **94 passed + 2 skipped**（96 项，LIVE 需 Fushi 正在播放带字幕的视频）；固定集成测试 **5 / 5** 通过；联合端到端 **13 / 13**。
+- 扩展：语法 **25 / 25**；单元/契约/静态 **85 / 85**（新增版本比较与提示文案用例）；隔离 Edge 浏览器 **26 / 26**（新增 T21：扩展较旧→黄条+重新加载按钮、助手较旧→提示升级且无按钮、版本对齐后隐藏，并生成 `popup-version-mismatch.png`、`options-version-mismatch.png`）。
+- 打包：v0.4.3 扩展 zip **46 个条目**、`896,816` 字节，解压逐文件 SHA-256 一致 0 缺失/0 不一致；解压目录 `browser/run.mjs --fast` **25 / 25**。
+- 证据：`bridge/tests/integration-evidence.txt`（本地集成测试输出与 CI 记录）、`bridge/tests/icon-evidence.txt`、`extension/tests/browser/artifacts/summary.json`。
+- 发布物：exe `137,090,167` 字节，SHA-256 `b7cbc950dd06a4b4a0fe567214d751d7583123f186636279470f7de85520036a`；扩展 zip `896,816` 字节，SHA-256 `4eb576e15073ab0f10f8a357c6de4f0e85ba5c50004ab6cc1075093e090735af`；完整包与校验和见 Release 附件。
+
 ## [0.4.2] - 2026-12-21
 
 ### 浏览器扩展图标与托盘助手统一
@@ -180,7 +204,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.3
 [0.4.2]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.2
 [0.4.1]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.1
 [0.4.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.0

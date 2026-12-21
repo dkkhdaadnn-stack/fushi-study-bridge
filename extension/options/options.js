@@ -4,7 +4,7 @@
 
   var C = globalThis.FushiCore || {};
   var MSG = C.MSG || {};
-  var VERSION = C.VERSION || '0.4.2';
+  var VERSION = C.VERSION || '0.4.3';
   var STORAGE_KEYS = C.STORAGE_KEYS || { bridgeUrl: 'bridgeUrl', settings: 'fsbSettings', publicState: 'fsbPublicState' };
   var parseBridgeUrl = C.parseBridgeUrl || function () { return { ok: false, error: '内部错误：URL 校验模块未加载。' }; };
   var connectionLabel = C.connectionLabel || function (s) { return s || '未知状态'; };
@@ -27,6 +27,9 @@
     maskedUrl: $('maskedUrl'),
     statusError: $('statusError'),
     statusErrorText: $('statusErrorText'),
+    versionHint: $('versionHint'),
+    versionHintText: $('versionHintText'),
+    reloadExtension: $('reloadExtension'),
     form: $('pairForm'),
     input: $('bridgeUrlInput'),
     toggle: $('toggleVisibility'),
@@ -94,6 +97,20 @@
     setText(els.connectionDetail, conn.detail || '等待桌面助手连接信息…');
     setText(els.maskedUrl, conn.urlMasked || '');
 
+    var mismatch = status === 'connected' && C.versionMismatchNotice
+      ? C.versionMismatchNotice(state.version || VERSION, conn.serverVersion || '')
+      : null;
+    if (mismatch) {
+      setText(els.versionHintText, mismatch.text);
+      els.versionHint.hidden = false;
+      els.reloadExtension.hidden = !mismatch.canReload;
+      els.reloadExtension.disabled = saving;
+    } else {
+      setText(els.versionHintText, '');
+      els.versionHint.hidden = true;
+      els.reloadExtension.hidden = true;
+    }
+
     if (state.lastError && state.lastError.message) {
       els.statusError.hidden = false;
       setText(els.statusErrorText, state.lastError.message);
@@ -129,6 +146,7 @@
     saving = busy;
     els.saveButton.disabled = busy;
     els.clearButton.disabled = busy;
+    if (!els.reloadExtension.hidden) els.reloadExtension.disabled = busy;
     els.saveButton.textContent = busy ? '正在保存…' : '保存并重连';
   }
 
@@ -198,6 +216,13 @@
 
   els.form.addEventListener('submit', handleSubmit);
   els.clearButton.addEventListener('click', handleClear);
+  els.reloadExtension.addEventListener('click', function () {
+    try {
+      chrome.runtime.reload();
+    } catch (_err) {
+      setSaveState('重新加载失败，请到 edge://extensions 手动重新加载扩展。', 'error');
+    }
+  });
 
   els.input.addEventListener('input', function () {
     hideFieldMessages();

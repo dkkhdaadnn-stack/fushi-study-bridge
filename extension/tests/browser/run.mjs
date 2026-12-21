@@ -171,9 +171,23 @@ async function optionsUi() {
       inputType: el('bridgeUrlInput').type,
       focusChecked: el('focusDeepSeek').checked,
       statusErrorHidden: el('statusError').hidden,
-      statusErrorText: el('statusErrorText').textContent
+      statusErrorText: el('statusErrorText').textContent,
+      versionHintVisible: !el('versionHint').hidden,
+      versionHintText: el('versionHintText').textContent,
+      reloadHidden: el('reloadExtension').hidden
     };
   })()`);
+}
+
+async function ensureOptionsPage() {
+  try {
+    await optionsUi();
+    return;
+  } catch (_err) {
+    /* extension reload in T19 may have closed the original options tab */
+  }
+  await ctx.sw.evaluate('chrome.runtime.openOptionsPage(); true');
+  ctx.options = { sessionId: await findOptionsSession() };
 }
 
 async function waitForOptionsStatus(statusText, { timeout = 8000 } = {}) {
@@ -227,7 +241,10 @@ async function popupUi() {
       errorTime: el('errorTime').textContent,
       openDeepSeekText: el('openDeepSeek').textContent,
       reconnectText: el('reconnect').textContent,
-      optionsText: el('openOptions').textContent
+      optionsText: el('openOptions').textContent,
+      versionHintVisible: visible('versionHint'),
+      versionHintText: el('versionHintText').textContent,
+      reloadHidden: el('reloadExtension').hidden
     };
   })()`);
 }
@@ -419,13 +436,13 @@ async function runSuite() {
     await waitFor(() => ctx.serverA.helloCount >= 1, { timeout: 12000, label: 'hello after options save' });
     const client = ctx.serverA.connections[ctx.serverA.connections.length - 1];
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.4.2');
+    assert.equal(client.hello.version, '0.4.3');
     assert.equal(client.messages[0].type, 'hello', 'hello must be the first frame after connect');
     assert.equal(await getStoredBridgeUrl(), ctx.serverA.url, 'stored URL should be trimmed/normalized');
     assert.equal(parseBridgeUrl(await getStoredBridgeUrl()).ok, true);
 
     const state = await waitForPublic((s) => s.connection.status === 'connected' && s.connection.server === 'FushiStudyBridge', { timeout: 8000, label: 'connected + ready' });
-    assert.equal(state.connection.serverVersion, '0.4.2');
+    assert.equal(state.connection.serverVersion, '0.4.3');
     assert.equal(state.connection.urlMasked.includes('…'), true, 'masked URL must hide the token');
     assert.equal(state.connection.urlMasked.includes(ctx.serverA.token), false);
     assert.equal(await getBadgeText(), 'ON');
@@ -482,6 +499,7 @@ async function runSuite() {
     assert.equal(ui.reconnectText, '重新连接');
     assert.equal(ui.optionsText, '设置');
     assert.ok(ui.text.includes('怎么用'));
+    assert.equal(ui.versionHintVisible, false, 'matching versions must not show a version hint');
     assert.equal(await ctx.browser.screenshot(ctx.popup.sessionId, join(artifactsDir, 'popup-connected.png'), { width: 388, height: 640 }), join(artifactsDir, 'popup-connected.png'));
   });
 
@@ -1019,7 +1037,7 @@ async function runSuite() {
     assert.ok(ctx.serverA.connections.length > connsBefore, 'a fresh connection should exist');
     const client = ctx.serverA.latest;
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.4.2');
+    assert.equal(client.hello.version, '0.4.3');
     assert.equal(client.messages[0].type, 'hello');
     assert.ok(badgesSeen.has('!') || badgesSeen.has('…'), 'badge should briefly show a non-ON reconnect state; saw: ' + Array.from(badgesSeen).join(','));
     log('badge values seen during reconnect:', Array.from(badgesSeen).join(' '));
@@ -1080,6 +1098,68 @@ async function runSuite() {
   } else {
     console.log('\n↷ SKIP T20 no composer timeout test (--fast)');
   }
+
+  /* T21: version mismatch hints in popup/options (extension older ↔ helper older) */
+  await step('T21 version mismatch: older extension shows reload hint + button; older helper tells user to upgrade; matching hides hint', async () => {
+    const before = await getPublicState();
+    assert.equal(before.connection.serverVersion, '0.4.3');
+
+    async function reconnectWithHelperVersion(version) {
+      ctx.serverA.readyVersion = version;
+      const hellos = ctx.serverA.helloCount;
+      ctx.serverA.closeClients();
+      await waitFor(() => ctx.serverA.helloCount >= hellos + 1, { timeout: 15000, interval: 120, label: 'reconnect for ready version ' + version });
+      await waitForPublic((s) => s.connection.status === 'connected' && s.connection.serverVersion === version, { timeout: 9000, label: 'connected with helper ' + version });
+    }
+
+    // 1) helper newer than extension → extension must be reloaded
+    await reconnectWithHelperVersion('99.0.0');
+    ctx.popup = await openPopupPage();
+    await waitFor(() => ctx.serverA.helloCount > 0, { timeout: 3000 }).catch(() => {});
+    let popup = await waitFor(async () => {
+      const ui = await popupUi();
+      return ui.versionHintVisible && /旧/.test(ui.versionHintText) ? ui : null;
+    }, { timeout: 9000, interval: 120, label: 'popup extension-older hint' });
+    assert.match(popup.versionHintText, /当前扩展 \d+\.\d+\.\d+ 比托盘助手 99\.0\.0 旧/);
+    assert.match(popup.versionHintText, /重新加载扩展/);
+    assert.equal(popup.reloadHidden, false, 'reload button should be offered when the extension is older');
+    await ensureOptionsPage();
+    let options = await waitFor(async () => {
+      const ui = await optionsUi();
+      return ui.versionHintVisible && /旧/.test(ui.versionHintText) ? ui : null;
+    }, { timeout: 6000, interval: 120, label: 'options extension-older hint' });
+    assert.equal(options.reloadHidden, false);
+    await ctx.browser.screenshot(ctx.popup.sessionId, join(artifactsDir, 'popup-version-mismatch.png'), { width: 388, height: 720 });
+    await ctx.browser.screenshot(ctx.options.sessionId, join(artifactsDir, 'options-version-mismatch.png'), { width: 1200, height: 900 });
+    log('older extension hint:', popup.versionHintText);
+
+    // 2) helper older than extension → user must upgrade the helper; no misleading reload button
+    await reconnectWithHelperVersion('0.0.1');
+    popup = await waitFor(async () => {
+      const ui = await popupUi();
+      return ui.versionHintVisible && /新/.test(ui.versionHintText) ? ui : null;
+    }, { timeout: 9000, interval: 120, label: 'popup extension-newer hint' });
+    assert.match(popup.versionHintText, /当前扩展 \d+\.\d+\.\d+ 比托盘助手 0\.0\.1 新/);
+    assert.match(popup.versionHintText, /托盘助手/);
+    assert.equal(popup.reloadHidden, true, 'reloading an already-newer extension would not help');
+    options = await waitFor(async () => {
+      const ui = await optionsUi();
+      return ui.versionHintVisible && /新/.test(ui.versionHintText) ? ui : null;
+    }, { timeout: 6000, interval: 120, label: 'options extension-newer hint' });
+    assert.equal(options.reloadHidden, true);
+    log('older helper hint:', popup.versionHintText);
+
+    // 3) back to matching versions → hint disappears again
+    await reconnectWithHelperVersion('0.4.3');
+    await waitFor(async () => {
+      const ui = await popupUi();
+      return ui.versionHintVisible === false ? ui : null;
+    }, { timeout: 9000, interval: 120, label: 'popup hint hidden after matching versions' });
+    await waitFor(async () => {
+      const ui = await optionsUi();
+      return ui.versionHintVisible === false ? ui : null;
+    }, { timeout: 6000, interval: 120, label: 'options hint hidden after matching versions' });
+  });
 }
 
 main().catch(async (err) => {

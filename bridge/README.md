@@ -15,13 +15,13 @@
 
 | 路径 | 说明 |
 |---|---|
-| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.2 为 137,084,023 字节，SHA-256 `a60b8ba466f8ca7e347926b80908fcfb5a0c8726e3c6bb2b8bf07f6914b55168`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
+| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.3 为 137,090,167 字节，SHA-256 `b7cbc950dd06a4b4a0fe567214d751d7583123f186636279470f7de85520036a`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
 | `src/FushiStudyBridge.Core/` | 核心类库（net6.0，无第三方 NuGet 依赖）：设置、CLI 发现/读取、字幕解析/上下文、Prompt、热键解析、WebSocket 服务、Orchestrator、日志 |
 | `src/FushiStudyBridge.App/` | WinForms 托盘应用（net6.0-windows）：NotifyIcon、菜单、全局热键、剪贴板、气泡、单实例 |
 | `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（96 个用例，含 2 个可选实况测试） |
 | `tests/FakeFushiCli/` | 测试用假 `fushi_cli`（环境变量切换成功/各类失败/超时/参数回显） |
 | `tests/smoke.ps1` | 对**发布产物**的端到端冒烟脚本（Windows PowerShell 5.1+） |
-| `tests/test-results.txt` | 0.4.2 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
+| `tests/test-results.txt` | 0.4.3 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
 | `tests/smoke-results.txt` | v0.1.0 发布产物实机冒烟输出（ALL CHECKS PASSED） |
 | `tests/smoke-bridge.log` | 冒烟时应用写出的真实日志（已核对不含字幕原文/token） |
 | `tests/smoke-hotkey-conflict.log` | 冒烟第 10 步“重复热键 → 1409 警告但不崩溃”的真实日志 |
@@ -93,7 +93,7 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 
 | 菜单项 | 行为 |
 |---|---|
-| 顶部状态头（不可点） | 应用图标 + `Fushi Study Bridge` + 版本号；`● 已连接扩展` / `● 等待扩展连接` / `● 服务未启动 · 请查看日志`；tooltip 同步显示 `已连接扩展` / `等待扩展连接` |
+| 顶部状态头（不可点） | 应用图标 + `Fushi Study Bridge` + 版本号；`● 已连接扩展` / `● 等待扩展连接` / `● 服务未启动 · 请查看日志`；扩展版本与助手不一致时变为琥珀色的 `已连接扩展 0.4.2 · 请重新加载扩展` / `已连接扩展 9.9.9 · 请升级托盘助手`，tooltip 同步提示；详见 §4.1.3 |
 | 发送当前字幕（带上下文） | 默认 `Ctrl+Alt+G`；`includeContext=false` 时实际只发当前句（`mode=current`） |
 | 仅当前句 | 默认 `Ctrl+Alt+Shift+G`；不读字幕文件、不带上下文 |
 | 复制配对地址 | 复制 `ws://127.0.0.1:<port>/ws?token=<token>` 到剪贴板并气泡提示；服务未启动时仍复制但提醒 |
@@ -111,7 +111,7 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 
 热键/CLI 读取/网络发送都在后台线程完成，不阻塞 UI 消息循环。
 
-### 4.1.1 三个二级对话框的统一界面（0.4.0 引入，0.4.2 细化）
+### 4.1.1 三个二级对话框的统一界面（0.4.0 引入，0.4.1 细化）
 
 托盘菜单里的三个二级窗口共用 `DialogUi.cs` 的控件与配色，和托盘菜单、扩展设置页保持同一套浅色靛蓝视觉：
 
@@ -129,7 +129,7 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 
 高 DPI 检查（PerMonitorV2，dpi=120 即 125%）：提示词窗口 form 1293×997（client 1275×950）、快捷键窗口 1168×837（client 1150×790）、弹窗设置窗口 1143×762（client 1125×715，内容自适应高度）；三者经 `DrawToBitmap` 渲染并逐张检查，无卡片/提示文字裁切、无底栏重叠。详见 `tests/dialog-ui-evidence.txt` D/F 节。
 
-**通知分类与开关（0.4.2）**
+**通知分类与开关（0.4.1）**
 
 `BridgeBalloonCategory` 把每次气泡调用归入唯一分类；`WinFormsUiBridge` 在显示前同时检查总开关与该分类开关。旧版 `settings.json` 缺少新字段时全部按 `true` 处理并自动补写。
 
@@ -150,6 +150,22 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 - 新增 `tests/TrayIconExportProbe`：通过反射调用同一 `RenderBitmap`，导出 `icon16.png`、`icon32.png`、`icon48.png`、`icon128.png`、`icon-1024.png` 到 `extension/assets/icons/`。浏览器扩展的弹窗（40×40）、设置页（56×56）、工具栏 `default_icon` 16/32/48 与扩展管理图标 16/32/48/128 全部使用这套 PNG。
 - `extension/popup/popup.css` 的 `.brand-icon` 与 `extension/options/options.css` 的 `.hero-icon` 改为 50% 圆形（`border-radius: 50%`）与深蓝阴影，避免旧版方形圆角的阴影露在圆形徽标外。
 - 证据：`bridge/tests/icon-evidence.txt`；扩展浏览器测试重新生成 `extension/tests/browser/artifacts/popup-*.png`（弹窗头部已是蓝底金环 F）与 `options-connected.png`（设置页 hero 同款徽标），`manifest.test.js` 仍校验 16/32/48/128 PNG 尺寸与 `default_icon` 映射。
+
+### 4.1.3 扩展与助手版本不一致提示（0.4.3）
+
+Edge 从安装目录加载的是扩展文件副本，升级助手/替换安装目录不会自动刷新浏览器里已加载的扩展。0.4.3 在握手已有的 `hello.version` 与 `ready.version` 上增加双向提示（不新增消息类型，不改变协议）：
+
+| 场景 | 托盘助手（旧扩展也能看到） | 扩展弹窗 / 设置页（0.4.3+） |
+|---|---|---|
+| 扩展较旧（如扩展 `0.4.2`，助手 `0.4.3`） | 状态行琥珀色 `已连接扩展 0.4.2 · 请重新加载扩展`；tooltip `扩展 0.4.2 较旧，请重新加载扩展`；首次出现写 WARN 日志并弹一次提醒气泡 | 黄色「版本不一致」提示条说明哪个更旧；显示 **重新加载扩展** 按钮（点击调用 `chrome.runtime.reload()`） |
+| 扩展较新（助手未更新） | 状态行 `已连接扩展 0.5.0 · 请升级托盘助手`；tooltip `扩展 0.5.0 较新，请升级助手`；WARN + 一次提醒气泡 | 提示条说明扩展较新，应安装新版托盘助手；不显示容易误导的重新加载按钮 |
+| 版本相同 / 尚未收到 ready 的版本 | 正常 `已连接扩展`，无提示 | 无提示条 |
+| 非三段式版本 | 状态行 `版本与助手不一致`，提示同步更新 | 提示“版本不一致”，不提供重新加载按钮 |
+
+- 版本比较：.NET `BridgeVersion.Compare`（`Core/BridgeVersion.cs`）与 JS `compareVersions`（`extension/src/shared/status.js`）都只比较 `major.minor.patch`，忽略 `-`/`+` 后缀；不可解析时按“不一致但无法比较”处理。
+- “只提示一次”：`TrayApplicationContext` 以扩展版本为 key，同一助手会话内每个不一致的扩展版本只写一次 WARN、弹一次提醒气泡；重复重连不重复弹。托盘菜单状态行在失配期间持续显示；提示气泡仍受「提醒与警告」分类与总开关控制，关掉气泡后状态行和 WARN 日志仍在。
+- 扩展侧提示条每次渲染都根据 `state.version` 与 `connection.serverVersion` 计算，版本对齐或断开后自动隐藏；旧版扩展没有这个 UI，但助手侧仍会提示。`popup.js` / `options.js` 的重新加载按钮对旧版扩展无效时不会显示。
+- 验证：`bridge/tests/FushiStudyBridge.IntegrationTests` 的 `version-mismatch-ui` 用真实 `TrayApplicationContext` + 真实 WebSocket 服务 + 测试客户端验证旧/同/新三种状态、状态行、tooltip 与 WARN 次数；扩展浏览器测试 T21 在隔离 Edge 中验证弹窗与设置页的黄条、按钮显示与版本对齐后自动消失，并生成 `extension/tests/browser/artifacts/popup-version-mismatch.png`、`options-version-mismatch.png`。
 
 ### 4.2 热键语法与行为
 
@@ -186,8 +202,8 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 1. 右键托盘图标 → **复制配对地址**（或读取 `settings.json` 的 `port` + `token` 自行拼接）：
    `ws://127.0.0.1:47831/ws?token=<32+ 位十六进制 token>`
 2. 粘贴到扩展选项/弹窗的“连接地址”，扩展保存进 `chrome.storage.local.bridgeUrl`。
-3. 扩展连上后立刻发 `{"type":"hello","version":"0.4.2"}`；服务器把该连接标记为“已连接扩展”，
-   tooltip 变为 `已连接扩展`。扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
+3. 扩展连上后立刻发 `{"type":"hello","version":"0.4.3"}`；服务器把该连接标记为“已连接扩展”，
+   tooltip 变为 `已连接扩展`。版本不一致时按 §4.1.3 显示提示。扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
 4. 若改了 `port` 或 `token`（包括因无效 token 被重新生成），需在托盘重新“复制配对地址”并更新扩展。
 
 安全约束：
@@ -394,7 +410,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
   WS `ping`→`pong`（原 payload）、`pong` 忽略、`close` 校验并回显；服务端发出的文本帧一律 FIN、不掩码。
 - 协议错误：未掩码 / RSV 置位 / 未知 opcode / 非法控制帧 / 非法分片 → `1002`；二进制 → `1003`；非法 UTF-8 → `1007`；过大 → `1009`。
   错误连接只影响自己，accept 循环继续，可立即重连。
-- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.4.2"}`（未掩码）。
+- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.4.3"}`（未掩码）。
 - 应用层：`hello`（标记已连接扩展；重复 hello 无害）、`ping`→`{"type":"pong"}`、`ack`/`result` 通知上层；
   未知 type / 非法 JSON / 非对象忽略（记 WARN/DEBUG）。
 - **prompt 投递**：只投递给 `hello` 过且未关闭的连接，按 `ConnectedAt` 选**最近**的一条；若发送失败再试其他 hello 连接；
@@ -442,16 +458,18 @@ bridge/
 │  └─ TrayIconFactory.cs       运行时绘制托盘/标题栏图标；RenderBitmap 同源导出扩展 PNG
 └─ tests/
 ├─ FushiStudyBridge.Tests/  96 个测试（见 §13）
+├─ FushiStudyBridge.IntegrationTests/ 固定集成测试（5 项：版本提示/保存/门控/图标/版本比较，见 §13）
    ├─ FakeFushiCli/            测试用假 CLI（scenario 由环境变量切换）
    ├─ smoke.ps1                发布产物端到端冒烟
    ├─ test-results.txt         最终测试输出
    ├─ smoke-results.txt / smoke-bridge.log
-   ├─ TrayMenuProbe/           托盘菜单离屏预览探针与 tray-menu-preview*.png
+   ├─ TrayMenuProbe/           托盘菜单离屏预览探针与 tray-menu-preview*.png（含 version-mismatch）
    ├─ PromptDialogProbe/       提示词窗口探针、滚动/空模板校验断言与 dialog-preview.png
    ├─ HotkeyDialogProbe/       快捷键窗口探针（录制、同键校验、布局）与 hotkey-dialog-preview.png
    ├─ HotkeyInputProbe/        Win32 按键消息驱动的录制链路探针
    ├─ TraySettingsProbe/       弹窗设置窗口探针与 tray-settings-preview.png
    ├─ TrayIconExportProbe/     用托盘同款绘制代码导出扩展 assets/icons/*.png
+   ├─ integration-evidence.txt 0.4.3 固定集成测试输出与 CI 运行记录
    ├─ tray-settings-evidence.txt 0.4.1 实测（0.4.2 沿用）弹窗设置真实保存/分类门控/三轮往返记录
    ├─ dialog-ui-evidence.txt   0.4.1 实测（0.4.2 沿用）二级对话框探针/高 DPI/DWM 边框验证记录
    └─ icon-evidence.txt        0.4.2 扩展与托盘图标统一的导出尺寸/哈希/截图验证记录
@@ -475,18 +493,28 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 
 # 过滤：位置参数按测试名子串过滤；--filter=子串 也可以
 dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj -c Release -- "Settings:"
+
+# 固定集成测试（需先 publish exe；覆盖版本提示、弹窗保存三轮、分类门控、图标一致、版本比较）
+dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o publish
+dotnet run --project tests\FushiStudyBridge.IntegrationTests\FushiStudyBridge.IntegrationTests.csproj -c Release -- --exe publish\FushiStudyBridge.exe
+
+# 版本一致性检查（在仓库根目录运行；CI 也会执行）
+node scripts\version.mjs check
 ```
 
 测试运行器是自包含 Console 程序（无 xUnit/NUnit 依赖），任一失败返回非零退出码。
-`tests/test-results.txt` 保存了 0.4.2 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
+`tests/test-results.txt` 保存了 0.4.3 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
+固定集成测试由 `tests/FushiStudyBridge.IntegrationTests` 运行，需已发布 exe 与已构建的 `FakeFushiCli`；CI 在 publish 之后执行。
 
 ### 13.2 最终结果（2026-12-21）
 
 - `dotnet build FushiStudyBridge.sln -c Release`：**0 warning / 0 error**。
-- 0.4.2 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
+- 0.4.3 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
 - LIVE 实况测试需 Fushi 正在运行并打开带字幕的视频；本次发布前环境未在播放视频，因此这两项跳过。v0.1.0 的实机 LIVE 结果仍为 2/2（只读读取与上下文逻辑未变）。
 - 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；脚本需要 Fushi 正在播放带字幕的视频。
-- 0.4.2 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；弹窗设置保存往返与气泡门控另见 §13.4。
+- 0.4.3 固定集成测试：**5 passed / 0 failed**（约 12 秒）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **26/26**；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
+- 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；弹窗设置保存往返与门控已固化进固定集成测试。
+- CI：`.github/workflows/ci.yml` 在 `windows-latest` 运行 `bridge` 与 `extension` 两个任务；前者执行版本检查、构建、核心测试、publish、固定集成测试与联合端到端，后者执行扩展语法/单元/契约测试、打包、zip 逐文件校验与解压后的完整隔离 Edge 套件。最新运行记录见 `tests/integration-evidence.txt`。
 
 ### 13.3 覆盖范围（96 用例）
 
@@ -509,21 +537,29 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 
 ### 13.4 实况与冒烟证据
 
-**0.4.2 菜单标签、窗口边框与通知分类验证（2026-12-21）：**
+**0.4.1–0.4.2 菜单标签、窗口边框、通知分类与图标统一验证（2026-12-21）：**
 
-- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放重新渲染 440×488 的三张预览（版本 v0.4.2）：二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」，省略号已删除；弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。截图：`tests/TrayMenuProbe/tray-menu-preview*.png`。
+- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放渲染 440×488 预览，二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」（无省略号）；截图顶部显示当前构建版本号 v0.4.3。`tray-menu-preview-version-mismatch.png` 另展示失配头部 `已连接扩展 0.4.2 · 请重新加载扩展`。弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。
 - **窗口边框**：Windows 11 真实桌面窗口截图（computer-use，125%，弹窗设置外框 1127×754）确认顶、左、右、底均无 0.4.0 的 1px 深色 DWM 边框，原生标题栏、关闭按钮、圆角与阴影保留。实现：`DialogUi.ApplyWindowChrome`（`DWMWA_BORDER_COLOR=DWMWA_COLOR_NONE`、圆角偏好 `DWMWCP_ROUND`）；旧版 Windows 忽略属性并保留默认边框。见 `tests/dialog-ui-evidence.txt` F 节。
 - **提示词窗口**（`PromptDialogProbe`，真实 `PromptEditorDialog`）：1020×760；预览含当前句、模板值含 `{{cue}}`、保存返回 OK；自绘细滚动条可由滚轮驱动（首可见行 0→3），点击轨道跳到末尾（3→7），再拖动滑块回到顶部（7→0）；把模板改为空白点保存时窗口**保持打开**并就地显示错误，点「恢复默认模板」后恢复默认模板与帮助提示。见 `tests/dialog-ui-evidence.txt` A 节。
 - **快捷键窗口**（`HotkeyDialogProbe` + `HotkeyInputProbe`）：录制 `Ctrl+Alt+K` 成功；小贴士卡片完整显示 2 行且状态行可见；同键校验保持打开、状态行底部 519 < 底部按钮区 550；`HotkeyInputProbe` 17/17 与 `--cmdkey` 16/16 通过。见 B/C 节。
 - **弹窗设置窗口**（`TraySettingsProbe`，真实 `TraySettingsDialog`）：以混合值快照构造时六个开关均按快照初始化；默认全开时 96 dpi 客户区 900×669（高度按内容自适应）；关闭总开关后五个分类开关立即禁用但保留勾选值，重新开启总开关后恢复可用；分类开关可独立切换且不影响总开关或其它分类。截图 `tests/TraySettingsProbe/tray-settings-preview.png`；完整探针输出见 `tests/tray-settings-evidence.txt` C 节。
-- **真实保存路径三轮**（隔离 `TrayApplicationContext.ShowTraySettings`，见 `tests/tray-settings-evidence.txt` A 节）：① 关闭「提醒与警告」「启动提示」保存 → 磁盘 `warnings=false, startup=false`，其它 true，日志“弹窗设置已保存：总开关=开启，发送结果=开，操作成功提示=开，提醒与警告=关，失败与错误=开，启动提示=关（changed=True）”；② 重新打开看到 `warnings=false, startup=false`，关闭总开关保存 → 磁盘 `master=false` 且分类值保留，日志记录关闭；③ 重新打开看到 total/分类状态与禁用状态，重新开启总开关并恢复「提醒与警告」保存 → 磁盘 `master=true, warnings=true, startup=false`。三轮均 `INTEGRATION PASSED`。
-- **分类门控**（发布 exe 0.4.2 + FakeFushiCli + `WM_HOTKEY` + 未连接扩展，见 B 节）：关闭「发送结果」时提示词仍复制到剪贴板并写日志，跳过日志 `弹窗设置中「发送结果」已关闭，跳过气泡通知。`；关闭「提醒与警告」的 `notActive` 触发与关闭「失败与错误」的 `invalidJson` 触发同样记录对应跳过日志，且无剪贴板写入/无发送；关闭总开关仍输出 `右下角弹窗通知已关闭，跳过气泡通知。`。
+- **真实保存路径三轮（固定集成测试 `popup-settings-save`）**：在隔离的真实 `TrayApplicationContext.ShowTraySettings` 上点保存按钮：① 关闭「提醒与警告」「启动提示」→ 磁盘 `warnings=false, startup=false`，日志“弹窗设置已保存：总开关=开启，发送结果=开，操作成功提示=开，提醒与警告=关，失败与错误=开，启动提示=关（changed=True）”；② 重新打开看到 `warnings=false, startup=false`，关闭总开关 → 磁盘 `master=false` 且分类值保留，分类控件禁用但保留勾选值；③ 重新打开看到禁用状态，重新开启总开关并勾选「提醒与警告」保存 → 磁盘 `master=true, warnings=true, startup=false`。
+- **分类门控（固定集成测试 `category-gates`）**：对发布 exe 用 `FakeFushiCli` + `WM_HOTKEY` + 未连接扩展逐项验证：关闭「发送结果」→ 提示词仍复制到剪贴板并记录 `弹窗设置中「发送结果」已关闭，跳过气泡通知。`；关闭「提醒与警告」的 `notActive` 触发与关闭「失败与错误」的 `invalidJson` 触发同样记录对应跳过日志；关闭总开关输出 `右下角弹窗通知已关闭，跳过气泡通知。`。
 - **设置单元覆盖**：`SettingsTests` 的弹窗通知用例覆盖六个布尔值的默认值、旧文件补全、Clone/落盘往返、逐字段非法值回退与重写、`IsBalloonCategoryEnabled` 总开关/分类门控；`OrchestratorTests` 断言发送成功/排队/复制（SendStatus）、未就绪/无字幕（Warning）、读取/发送失败（Error）的分类归属。
 - **高 DPI**（PerMonitorV2 / dpi=120 / 125%）：form 尺寸 1293×997（client 1275×950）、1168×837（1150×790）、1143×762（1125×715，内容自适应）；逐张检查无卡片/提示文字裁切、无底栏重叠。见 `tests/dialog-ui-evidence.txt` E 节。
-- **扩展图标与托盘统一（0.4.2）**：`TrayIconExportProbe` 调用 `TrayIconFactory.RenderBitmap` 导出 `icon16/32/48/128.png` 与 `icon-1024.png`（16/32/48/128/1024 像素，圆外透明，含深蓝底/金环/白色 F）；扩展 manifest 图标与 `action.default_icon` 指向同一套 PNG，弹窗/设置页的圆形头像容器与深蓝阴影已更新。扩展语法 25/25、单元/契约/静态 83/83、隔离浏览器 25/25；打包 zip 44 个条目解压逐文件比对一致、`--fast` 24/24。截图 `extension/tests/browser/artifacts/popup-*.png`/`options-connected.png` 已目检；详 `tests/icon-evidence.txt`。
-- **联合端到端**（`tests/joint/`，真实 0.4.2 exe + 0.4.2 扩展 + 本地 mock DeepSeek）：**13/13** 通过；**扩展**：单元/契约/静态 **83/83**、隔离 Edge 浏览器 **25/25**；通知设置仍只属于弹窗设置，扩展无通知 UI/协议/存储。
+- **扩展图标与托盘统一（0.4.2）**：`TrayIconExportProbe` 调用 `TrayIconFactory.RenderBitmap` 导出 `icon16/32/48/128.png` 与 `icon-1024.png`（16/32/48/128/1024 像素，圆外透明，含深蓝底/金环/白色 F）；扩展 manifest 图标与 `action.default_icon` 指向同一套 PNG，弹窗/设置页的圆形头像容器与深蓝阴影已更新。当前扩展语法 25/25、单元/契约/静态 85/85、隔离浏览器 26/26；打包 zip 46 个条目解压逐文件比对一致、`--fast` 25/25。截图 `extension/tests/browser/artifacts/popup-*.png`/`options*.png` 已目检；详 `tests/icon-evidence.txt`。
+- **联合端到端**（`tests/joint/`，真实 0.4.3 exe + 0.4.3 扩展 + 本地 mock DeepSeek）：**13/13** 通过；**扩展**：单元/契约/静态 **85/85**、隔离 Edge 浏览器 **26/26**；通知设置仍只属于弹窗设置，扩展无通知设置 UI/协议/存储。
 
-**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.2 本次环境无播放视频而跳过）：**
+**0.4.3 版本不一致提示、固定集成测试与 CI（2026-12-21）：**
+
+- **版本不一致集成测试 `version-mismatch-ui`**（真实 `TrayApplicationContext` + 真实 WebSocket 服务 + 测试客户端，见 `tests/integration-evidence.txt`）：旧扩展 `0.4.2` → 状态行 `已连接扩展 0.4.2 · 请重新加载扩展`、tooltip `Fushi Study Bridge · 扩展 0.4.2 较旧，请重新加载扩展`；同版本 `0.4.3` → `已连接扩展` 且无提示；较新扩展 `99.0.0` → `请升级托盘助手` / `较新，请升级助手`；WARN 次数严格为旧=1、旧重连后=1、对齐后=1、新版本=2（每个不一致版本每会话一次）。
+- **扩展版本提示 T21**（隔离 Edge）：mock 助手先报告 `99.0.0` → 弹窗/设置页出现黄条 `当前扩展 0.4.3 比托盘助手 99.0.0 旧…` 与「重新加载扩展」按钮（截图 `popup-version-mismatch.png`、`options-version-mismatch.png`）；再报告 `0.0.1` → 文案改为提示升级助手、按钮隐藏；恢复 `0.4.3` → 黄条自动消失。浏览器套件 **26/26**（`--fast` 25/25）。
+- **固定集成测试**：`dotnet run --project tests\FushiStudyBridge.IntegrationTests -c Release -- --exe publish\FushiStudyBridge.exe` → **5 passed / 0 failed**（`version-compare`、`icon-assets`、`version-mismatch-ui`、`popup-settings-save`、`category-gates`；约 12 秒）。
+- **版本检查**：`node scripts/version.mjs check` 校验 manifest/package/构建属性/BridgeInfo/扩展常量与测试/当前文档/CHANGELOG 版本一致；本版 `0.4.2 -> 0.4.3` 由 `set` 批量更新 26 个文件 63 处，其余历史/证据引用人工核对。
+- **CI**：`.github/workflows/ci.yml` 两个任务（`bridge`：版本检查→构建→96 项核心测试→publish→5 项集成测试→联合端到端；`extension`：语法/85 项单元→打包→解压逐文件 SHA-256 校验→解压包内 26 项隔离 Edge 套件）。最新 GitHub Actions 运行见 `tests/integration-evidence.txt` 与 Actions 页面。
+
+**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.3 本次环境无播放视频而跳过）：**
 
 - 发现：`registry` → `<Fushi 安装目录>\fushi_cli.exe`（路径已脱敏）；注册表 `InstallLocation` 也命中其安装目录。
 - 真实字幕：`episode.ja.srt`（文件名已脱敏），`format=srt, encoding=utf-8, cues=367`。
@@ -632,10 +668,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 - [x] 全局热键：隐藏 NativeWindow `RegisterHotKey/UnregisterHotKey`；解析 `Ctrl/Alt/Shift/Win` + 常用键；退出注销；失败气泡+日志
   （冒烟第 10 步实测重复配置 → 1409 警告、进程存活、服务可用；退出注销路径见 `HotkeyManager.Dispose`/`ShutdownCore`）。
 - [x] WebSocket：`TcpListener` 仅 127.0.0.1；严格 Upgrade `/ws?token=` + Accept 握手；masked 客户端文本/close/ping/pong/分片；服务端 unmasked 文本；hello/ping→pong/ack/result；旧版 `set-notifications` 按未知类型忽略；非阻塞；可重连；异常日志；集成测试。
-- [x] 弹窗设置（0.4.2）：托盘菜单「弹窗设置」打开对话框，总开关 + 五个通知分类（发送结果/操作成功提示/提醒与警告/失败与错误/启动提示）独立门控；保存写回 `settings.json` 并立即生效；总开关关闭时分类控件禁用并保留值；关闭时只跳过对应气泡，实际发送/复制、日志、托盘状态与扩展错误仍保留；六开关缺省 true、旧文件补全、非法值回退、Clone/往返、门控谓词、探针、三轮真实保存与真实 exe 分类跳过日志均有测试；扩展不参与。
+- [x] 弹窗设置（0.4.1）：托盘菜单「弹窗设置」打开对话框，总开关 + 五个通知分类（发送结果/操作成功提示/提醒与警告/失败与错误/启动提示）独立门控；保存写回 `settings.json` 并立即生效；总开关关闭时分类控件禁用并保留值；关闭时只跳过对应气泡，实际发送/复制、日志、托盘状态与扩展错误仍保留；六开关缺省 true、旧文件补全、非法值回退、Clone/往返、门控谓词、探针、三轮真实保存与真实 exe 分类跳过日志均有测试；扩展不参与。
 - [x] Orchestrator：非阻塞；读→清洗→上下文→prompt→已 hello 发送，否则 STA 剪贴板+气泡“已复制，可手动粘贴”；错误气泡不弹模态；result `ok=false` 显示 detail；400ms 去抖；日志不写字幕正文。
 - [x] 托盘：运行时绘制图标；自绘圆角右键菜单（顶部连接状态头/版本、图标、热键徽标、↑↓/Enter/Esc 与点击外部关闭、「自定义提示词」「自定义快捷键」）；tooltip 连接状态；单实例 Mutex（冒烟第 9 步实测）；日志本地滚动。
-- [x] 二级对话框统一界面（0.4.0 引入，0.4.2 细化）：`DialogUi.cs` 品牌横幅/圆角卡片/按钮/输入外壳/药丸开关/细滚动条/DWM 边框隐藏；提示词窗口（实时预览、滚轮/轨道/拖动滚动、空模板就地校验、恢复默认）、快捷键窗口（录制卡片、小贴士、独立状态行、同键校验不遮挡底栏）、弹窗设置窗口（总开关 + 五个分类开关 + 实时状态 + 两列说明网格 + 自适应高度）；真实探针、三轮真实保存、分类门控日志、实际桌面窗口无边框截图与 125% 高 DPI 逐张检查通过。
-- [x] 图标统一（0.4.2）：`TrayIconFactory.RenderBitmap` 同一套参数绘制托盘/扩展 F 徽标；`TrayIconExportProbe` 导出扩展 16/32/48/128/1024 PNG；manifest、弹窗、设置页与 `brand-icon`/`hero-icon` 圆形样式更新；旧图标生成脚本移除；导出尺寸/哈希/像素检查、扩展 83/83 + 25/25 + 打包 44 条目与 `--fast` 24/24 通过。
-- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.2 非 LIVE **94 passed + 2 skipped**（96 项）；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
+- [x] 二级对话框统一界面（0.4.0 引入，0.4.1 细化）：`DialogUi.cs` 品牌横幅/圆角卡片/按钮/输入外壳/药丸开关/细滚动条/DWM 边框隐藏；提示词窗口（实时预览、滚轮/轨道/拖动滚动、空模板就地校验、恢复默认）、快捷键窗口（录制卡片、小贴士、独立状态行、同键校验不遮挡底栏）、弹窗设置窗口（总开关 + 五个分类开关 + 实时状态 + 两列说明网格 + 自适应高度）；真实探针、三轮真实保存、分类门控日志、实际桌面窗口无边框截图与 125% 高 DPI 逐张检查通过。
+- [x] 图标统一（0.4.2）：`TrayIconFactory.RenderBitmap` 同一套参数绘制托盘/扩展 F 徽标；`TrayIconExportProbe` 导出扩展 16/32/48/128/1024 PNG；manifest、弹窗、设置页与 `brand-icon`/`hero-icon` 圆形样式更新；旧图标生成脚本移除；导出尺寸/哈希/像素检查、扩展 85/85 + 26/26 + 打包 46 条目与 `--fast` 25/25 通过。
+- [x] 版本不一致提示（0.4.3）：`BridgeVersion.Compare` + `HelloedClientVersions` 助手侧状态行/tooltip/WARN 一次/提醒气泡（受「提醒与警告」分类控制）；`status.js` 版本比较与提示文案、弹窗/设置页黄条、较旧时「重新加载扩展」按钮、较新时提示升级助手、对齐后隐藏；`version-mismatch-ui` + T21 覆盖旧/同/新/重连；旧版扩展无 UI 时助手侧仍提示。
+- [x] 固定集成测试 + CI + 版本检查（0.4.3）：`FushiStudyBridge.IntegrationTests` 5 项（版本比较、图标逐像素同源、版本提示 UI、三轮真实保存、真实 exe 分类门控）；`.github/workflows/ci.yml` `bridge`/`extension` 双任务；`scripts/version.mjs check/set`；真实桌面与 125% 探针截图、扩展 85/85 + 26/26 + 打包 46 条目/解压 `--fast` 25/25、联合端到端 13/13 通过。
+- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.3 非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 5/5；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
 - [x] 只读 Fushi，未启动额外 Fushi，未改 Fushi 数据；未写注册表 Run/开机启动。

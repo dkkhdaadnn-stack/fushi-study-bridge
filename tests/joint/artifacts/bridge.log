@@ -1,26 +1,26 @@
-2026-12-21 12:00:01.251 [INFO] ===== 启动 Fushi Study Bridge 0.4.2（dataDir=C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-f7b8d260\bridge-data）=====
-2026-12-21 12:00:01.282 [WARN] Application.EnableVisualStyles 失败（忽略并继续）：UnauthorizedAccessException: Access to the path '<USER>\AppData\Local\Temp\zwcatj0m.0c2' is denied.
-2026-12-21 12:00:01.333 [INFO] 已加载设置 C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-f7b8d260\bridge-data\settings.json（port=51248, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
-2026-12-21 12:00:01.408 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F11（hotkey（带上下文））。
-2026-12-21 12:00:01.408 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F12（hotkeyCurrent（仅当前句））。
-2026-12-21 12:00:01.418 [INFO] WebSocket 服务已监听 ws://127.0.0.1:51248/ws（仅回环，token 已启用）。
-2026-12-21 12:00:02.148 [INFO] WebSocket 握手成功：连接 #1（来自 127.0.0.1:51545）。等待扩展 hello。
-2026-12-21 12:00:02.168 [INFO] 扩展 hello（连接 #1，version=0.4.2）
-2026-12-21 12:00:02.168 [INFO] 扩展已连接（连接 #1，version=0.4.2），当前已就绪客户端 1 个。
-2026-12-21 12:00:02.170 [INFO] 入站消息：hello（连接 #1, version=0.4.2）。
-2026-12-21 12:00:02.703 [INFO] 收到触发：mode=context（带上下文）。
-2026-12-21 12:00:02.719 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
-2026-12-21 12:00:02.795 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
-2026-12-21 12:00:02.818 [INFO] 已读取字幕文件 fixture.srt：3 条（format=srt, encoding=utf-8）
-2026-12-21 12:00:02.819 [INFO] 上下文选择：第 2 条，match=time，前 1 条、后 1 条。
-2026-12-21 12:00:02.832 [INFO] prompt 已发送到扩展：id=ecd76a1e-aa86-4edc-a792-f64c8028981e, mode=context, 连接 #1, textChars=346
-2026-12-21 12:00:02.832 [INFO] prompt 已交给扩展：id=ecd76a1e-aa86-4edc-a792-f64c8028981e, mode=context, textChars=346, contextCues=2, truncated=False。
-2026-12-21 12:00:02.833 [INFO] 入站消息：ack（id=ecd76a1e-aa86-4edc-a792-f64c8028981e, kind=accepted）。
-2026-12-21 12:00:04.044 [INFO] 入站消息：result（id=ecd76a1e-aa86-4edc-a792-f64c8028981e, ok=True, state=sent）。
-2026-12-21 12:00:05.955 [INFO] 收到触发：mode=current（仅当前句）。
-2026-12-21 12:00:05.962 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
-2026-12-21 12:00:06.037 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
-2026-12-21 12:00:06.037 [INFO] prompt 已发送到扩展：id=d5b47e37-d131-4a14-868a-e08196e887e5, mode=current, 连接 #1, textChars=320
-2026-12-21 12:00:06.037 [INFO] prompt 已交给扩展：id=d5b47e37-d131-4a14-868a-e08196e887e5, mode=current, textChars=320, contextCues=0, truncated=False。
-2026-12-21 12:00:06.038 [INFO] 入站消息：ack（id=d5b47e37-d131-4a14-868a-e08196e887e5, kind=accepted）。
-2026-12-21 12:00:06.137 [INFO] 入站消息：result（id=d5b47e37-d131-4a14-868a-e08196e887e5, ok=True, state=sent）。
+2026-12-21 12:33:08.809 [INFO] ===== 启动 Fushi Study Bridge 0.4.3（dataDir=C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-5142db8a\bridge-data）=====
+2026-12-21 12:33:08.832 [WARN] Application.EnableVisualStyles 失败（忽略并继续）：UnauthorizedAccessException: Access to the path '<USER>\AppData\Local\Temp\brpnqbii.nph' is denied.
+2026-12-21 12:33:08.880 [INFO] 已加载设置 C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-5142db8a\bridge-data\settings.json（port=64035, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
+2026-12-21 12:33:08.946 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F11（hotkey（带上下文））。
+2026-12-21 12:33:08.946 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F12（hotkeyCurrent（仅当前句））。
+2026-12-21 12:33:08.954 [INFO] WebSocket 服务已监听 ws://127.0.0.1:64035/ws（仅回环，token 已启用）。
+2026-12-21 12:33:09.640 [INFO] WebSocket 握手成功：连接 #1（来自 127.0.0.1:56946）。等待扩展 hello。
+2026-12-21 12:33:09.654 [INFO] 扩展 hello（连接 #1，version=0.4.3）
+2026-12-21 12:33:09.654 [INFO] 扩展已连接（连接 #1，version=0.4.3），当前已就绪客户端 1 个。
+2026-12-21 12:33:09.656 [INFO] 入站消息：hello（连接 #1, version=0.4.3）。
+2026-12-21 12:33:10.200 [INFO] 收到触发：mode=context（带上下文）。
+2026-12-21 12:33:10.216 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
+2026-12-21 12:33:10.297 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
+2026-12-21 12:33:10.318 [INFO] 已读取字幕文件 fixture.srt：3 条（format=srt, encoding=utf-8）
+2026-12-21 12:33:10.320 [INFO] 上下文选择：第 2 条，match=time，前 1 条、后 1 条。
+2026-12-21 12:33:10.335 [INFO] prompt 已发送到扩展：id=90fc9359-cb54-47f7-b62c-cce80873ccc3, mode=context, 连接 #1, textChars=346
+2026-12-21 12:33:10.335 [INFO] prompt 已交给扩展：id=90fc9359-cb54-47f7-b62c-cce80873ccc3, mode=context, textChars=346, contextCues=2, truncated=False。
+2026-12-21 12:33:10.336 [INFO] 入站消息：ack（id=90fc9359-cb54-47f7-b62c-cce80873ccc3, kind=accepted）。
+2026-12-21 12:33:11.552 [INFO] 入站消息：result（id=90fc9359-cb54-47f7-b62c-cce80873ccc3, ok=True, state=sent）。
+2026-12-21 12:33:13.454 [INFO] 收到触发：mode=current（仅当前句）。
+2026-12-21 12:33:13.461 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
+2026-12-21 12:33:13.524 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
+2026-12-21 12:33:13.524 [INFO] prompt 已发送到扩展：id=ea6255ae-aaf5-49b6-a577-a79b2585d404, mode=current, 连接 #1, textChars=320
+2026-12-21 12:33:13.524 [INFO] prompt 已交给扩展：id=ea6255ae-aaf5-49b6-a577-a79b2585d404, mode=current, textChars=320, contextCues=0, truncated=False。
+2026-12-21 12:33:13.525 [INFO] 入站消息：ack（id=ea6255ae-aaf5-49b6-a577-a79b2585d404, kind=accepted）。
+2026-12-21 12:33:13.609 [INFO] 入站消息：result（id=ea6255ae-aaf5-49b6-a577-a79b2585d404, ok=True, state=sent）。

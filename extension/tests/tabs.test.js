@@ -147,3 +147,41 @@ test('connectionLabel and badgeForConnection cover every status', () => {
   }
   assert.equal(status.badgeForConnection('connected').color, status.BADGE_COLORS.connected);
 });
+
+test('compareVersions compares three-part semantic versions and rejects foreign formats', () => {
+  assert.equal(status.compareVersions('1.4.2', '1.4.2'), 0);
+  assert.equal(status.compareVersions('1.4.2', '1.4.3'), -1);
+  assert.equal(status.compareVersions('1.4.3', '1.4.2'), 1);
+  assert.equal(status.compareVersions('1.10.0', '1.9.9'), 1);
+  assert.equal(status.compareVersions('2.0.0', '1.99.99'), 1);
+  assert.equal(status.compareVersions('1.4.3-beta', '1.4.3'), 0);
+  assert.equal(status.compareVersions('1.4', '1.4.3'), null);
+  assert.equal(status.compareVersions('v1.4.3', '1.4.3'), null);
+  assert.equal(status.compareVersions('', '1.4.3'), null);
+  assert.equal(status.compareVersions(null, '1.4.3'), null);
+});
+
+test('versionMismatchNotice tells which side is older and who should reload or upgrade', () => {
+  assert.equal(status.versionMismatchNotice('1.4.3', '1.4.3'), null, 'matching versions need no notice');
+  assert.equal(status.versionMismatchNotice('1.4.3', ''), null, 'waiting for helper ready version needs no notice');
+  assert.equal(status.versionMismatchNotice(undefined, '1.4.3'), null);
+
+  const oldExt = status.versionMismatchNotice('1.4.2', '1.4.3');
+  assert.equal(oldExt.kind, 'extension-older');
+  assert.equal(oldExt.canReload, true);
+  assert.match(oldExt.text, /扩展 1\.4\.2/);
+  assert.match(oldExt.text, /托盘助手 1\.4\.3/);
+  assert.match(oldExt.text, /重新加载扩展/);
+
+  const newExt = status.versionMismatchNotice('1.5.0', '1.4.3');
+  assert.equal(newExt.kind, 'extension-newer');
+  assert.equal(newExt.canReload, false);
+  assert.match(newExt.text, /升级托盘助手|安装新版托盘助手/);
+  assert.match(newExt.text, /1\.5\.0/);
+
+  const odd = status.versionMismatchNotice('dev-build', '1.4.3');
+  assert.equal(odd.kind, 'unknown');
+  assert.equal(odd.canReload, false);
+  assert.match(odd.text, /版本不一致/);
+  assert.match(odd.text, /dev-build/);
+});

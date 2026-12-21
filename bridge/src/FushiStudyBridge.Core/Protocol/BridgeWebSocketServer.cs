@@ -60,6 +60,15 @@ public sealed class BridgeWebSocketServer : IDisposable, IAsyncDisposable
 
     public bool HasHelloedClient => HelloedClientCount > 0;
 
+    /// <summary>当前已 hello 且仍存活的连接所报告的扩展版本（去重、升序；未报告版本的连接为空字符串）。</summary>
+    public IReadOnlyList<string> HelloedClientVersions =>
+        _connections.Values
+            .Where(c => c.IsHelloed && !c.IsClosed)
+            .Select(c => c.ClientVersion ?? string.Empty)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(v => v, StringComparer.Ordinal)
+            .ToArray();
+
     public int ConnectionCount => _connections.Count;
 
     /// <summary>在任意线程触发（连接线程）；订阅者需自行 marshal 到 UI 线程。</summary>

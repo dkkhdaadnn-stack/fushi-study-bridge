@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>FushiStudyBridge.IntegrationTests</AssemblyName>
+    <RootNamespace>FushiStudyBridge.IntegrationTests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FushiStudyBridge.App\FushiStudyBridge.App.csproj" />
+    <ProjectReference Include="..\..\src\FushiStudyBridge.Core\FushiStudyBridge.Core.csproj" />
+    <ProjectReference Include="..\FakeFushiCli\FakeFushiCli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -40,15 +40,23 @@ internal static class Program
         Console.WriteLine($"size={menu.Width}x{menu.Height} scale={menuType.GetField("_scale", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(menu)}");
 
         var connected = Enum.Parse(stateType, "Connected");
-        setConnectionState.Invoke(menu, new object[] { connected, 1 });
+        setConnectionState.Invoke(menu, new object?[] { connected, 1, null });
         Render(menu, Path.Combine(AppContext.BaseDirectory, "tray-menu-preview.png"));
 
         previewHover.Invoke(menu, new object[] { 0 });
         Render(menu, Path.Combine(AppContext.BaseDirectory, "tray-menu-preview-hover.png"));
 
         previewHover.Invoke(menu, new object[] { -1 });
+        var bridgeInfoType = Assembly.Load("FushiStudyBridge.Core").GetType("FushiStudyBridge.Core.BridgeInfo", throwOnError: true)!;
+        var currentVersion = (string)bridgeInfoType.GetField("Version")!.GetValue(null)!;
+        var parts = currentVersion.Split('.').Select(int.Parse).ToArray();
+        parts[2] = Math.Max(0, parts[2] - 1);
+        var olderVersion = string.Join(".", parts);
+        setConnectionState.Invoke(menu, new object?[] { connected, 1, $"已连接扩展 {olderVersion} · 请重新加载扩展" });
+        Render(menu, Path.Combine(AppContext.BaseDirectory, "tray-menu-preview-version-mismatch.png"));
+
         var waiting = Enum.Parse(stateType, "Waiting");
-        setConnectionState.Invoke(menu, new object[] { waiting, 0 });
+        setConnectionState.Invoke(menu, new object?[] { waiting, 0, null });
         Render(menu, Path.Combine(AppContext.BaseDirectory, "tray-menu-preview-waiting.png"));
         Console.WriteLine("done");
     }

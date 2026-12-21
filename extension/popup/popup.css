@@ -219,6 +219,35 @@ body {
   color: #7a271a;
 }
 
+.notice-warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--amber-bg);
+  border-color: var(--amber-line);
+  color: #7a3e08;
+}
+
+.version-hint-copy { min-width: 0; }
+
+.version-hint-copy strong {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.version-hint-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notice-warn .btn-small { flex: none; background: #fff; }
+
 .error-head {
   display: flex;
   align-items: center;

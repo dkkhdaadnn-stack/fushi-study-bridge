@@ -42,11 +42,12 @@ export function sleep(ms) {
 }
 
 export class MockWsServer extends EventEmitter {
-  constructor({ token = crypto.randomBytes(32).toString('hex'), port = 0, name = 'mock-bridge' } = {}) {
+  constructor({ token = crypto.randomBytes(32).toString('hex'), port = 0, name = 'mock-bridge', readyVersion = '0.4.3' } = {}) {
     super();
     this.token = token;
     this.name = name;
     this.port = port;
+    this.readyVersion = readyVersion;
     this.connectionSeq = 0;
     this.connections = [];
     this.pingCount = 0;
@@ -205,7 +206,7 @@ export class MockWsServer extends EventEmitter {
       client.hello = message;
       this.helloCount += 1;
       this.emit('hello', client, message);
-      this.sendObj(client, { type: 'ready', server: 'FushiStudyBridge', version: '0.4.2' });
+      this.sendObj(client, { type: 'ready', server: 'FushiStudyBridge', version: this.readyVersion });
     } else if (message.type === 'ping') {
       this.pingCount += 1;
       this.sendObj(client, { type: 'pong' });
