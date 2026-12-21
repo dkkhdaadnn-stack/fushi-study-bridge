@@ -2,6 +2,28 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.2.0] - 2026-12-21
+
+### 新增
+
+- **右下角弹窗通知开关**：扩展设置页新增「右下角弹窗通知」卡片，可开启或关闭托盘助手在屏幕右下角的 Windows 气泡提醒。
+- 切换后立即保存，无需重新配对；桌面助手已连接时实时同步，未连接时在下次连接后自动同步。
+- 托盘助手将偏好持久化到 `settings.json` 的 `showBalloonNotifications`（默认 `true`）；关闭后跳过所有 `ShowBalloonTip` 气泡，但日志、托盘菜单状态、扩展 popup 与本页「最近错误」仍然保留。
+- 协议新增扩展 → 助手消息 `set-notifications`（`enabled: boolean`）；扩展每次（重）连接在 `hello` 后重发当前偏好，助手校验后写回设置。
+- 设置页新增通知说明、权限文案和一条「按了热键但没有右下角弹窗提醒」的排障提示。
+
+### 升级说明
+
+- 从 v0.1.0 升级：推荐下载 v0.2.0 完整包；或替换 exe 与 `extension/` 后在 `edge://extensions` 点一次「重新加载扩展」。偏好默认开启，已有用户行为不变。
+- 旧版扩展连接 v0.2.0 助手仍可正常使用（不发送该消息时保持助手 settings.json 中的值）；新版扩展连接旧版助手时，旧版会忽略未知的 `set-notifications`，开关会在升级助手后生效。
+
+### 测试
+
+- 托盘助手：**96 项**中 94 passed + 2 skipped（未启用 `--live`；2 项 LIVE 只读测试需要 Fushi 正在播放视频，本次环境未播放）。新增通知偏好设置测试与 WebSocket `set-notifications` 断言。
+- 扩展：**84 passed** 单元/契约/静态测试；隔离 Edge 浏览器测试 **26 passed**（新增通知开关关/开、重连重发与 storage 保留断言）。
+- 联合端到端：**15 项检查全过**（真实发布 exe + 真实扩展 + 本地 mock DeepSeek；新增“通知开关关闭真实同步并落盘”和“关闭时抑制结果气泡”检查）。
+- 发布物：exe `137,049,207` 字节，SHA-256 `f09c183deb4e1a33024f0f6420cecf733703ffd3dbbf02790481f704a123796a`；扩展 zip 名称更新为 `v0.2.0`；完整包与校验和见 Release 附件。
+
 ## [0.1.0] - 2026-12-20
 
 首个公开版本。
@@ -48,5 +70,6 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.2.0
 [0.1.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.1.0

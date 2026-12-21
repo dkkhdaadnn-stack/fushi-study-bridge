@@ -45,6 +45,7 @@ public enum BridgeInboundKind
     Ping,
     Ack,
     Result,
+    SetNotifications,
 }
 
 /// <summary>扩展 → 助手的已识别消息（ping 由服务器自动回 pong；hello 会更新连接状态）。</summary>
@@ -65,6 +66,8 @@ public sealed class BridgeInboundMessage
     public string? Version { get; init; }
 
     public string? AckKind { get; init; }
+
+    public bool? Enabled { get; init; }
 
     public long ConnectionId { get; init; }
 }
@@ -168,6 +171,15 @@ public static class BridgeJson
                         State = ReadString(root, "state"),
                         Ok = ReadBool(root, "ok"),
                         Detail = ReadString(root, "detail"),
+                        ConnectionId = connectionId,
+                    };
+                    return true;
+                case "set-notifications":
+                    message = new BridgeInboundMessage
+                    {
+                        Kind = BridgeInboundKind.SetNotifications,
+                        Type = type,
+                        Enabled = ReadBool(root, "enabled"),
                         ConnectionId = connectionId,
                     };
                     return true;

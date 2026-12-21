@@ -1,6 +1,6 @@
 {
   "name": "fushi-study-bridge-extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Fushi Study Bridge — Manifest V3 extension for Microsoft Edge / Chromium (unpacked).",
   "scripts": {

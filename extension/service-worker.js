@@ -23,6 +23,7 @@ const {
   TIMING,
   MSG,
   STORAGE_KEYS,
+  DEFAULT_SETTINGS,
   DEEPSEEK_URL,
   DEEPSEEK_MATCH_PATTERN
 } = FushiCore;
@@ -33,6 +34,7 @@ const {
   buildHello,
   buildPing,
   buildAck,
+  buildSetNotifications,
   buildResult
 } = FushiCore;
 const { isDeepSeekUrl, chooseDeepSeekTab } = FushiCore;
@@ -74,7 +76,7 @@ let connection = {
 };
 
 let lastError = null; // {message, at, source:'connection'|'task'}
-let settings = { focusDeepSeek: true };
+let settings = { focusDeepSeek: true, showBalloonNotifications: true };
 let lastUsedTabId = null;
 
 let pendingQueue = []; // [{id, text, meta, receivedAt, queuedSent}]
@@ -98,6 +100,14 @@ function log() {
 
 function sleep(ms) {
   return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+function normalizeSettings(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    focusDeepSeek: source.focusDeepSeek !== false,
+    showBalloonNotifications: source.showBalloonNotifications !== false
+  };
 }
 
 function callChrome(fn) {
@@ -155,7 +165,9 @@ async function loadPersisted() {
   try { session = await chrome.storage.session.get([STORAGE_KEYS.runtime]); } catch (err) { log('session load failed', String(err)); }
 
   if (local[STORAGE_KEYS.settings] && typeof local[STORAGE_KEYS.settings] === 'object') {
-    settings = Object.assign({ focusDeepSeek: true }, local[STORAGE_KEYS.settings]);
+    settings = normalizeSettings(local[STORAGE_KEYS.settings]);
+  } else {
+    settings = normalizeSettings(DEFAULT_SETTINGS);
   }
   lastError = local[STORAGE_KEYS.lastError] && local[STORAGE_KEYS.lastError].message ? local[STORAGE_KEYS.lastError] : null;
   const tabId = Number(local[STORAGE_KEYS.lastUsedTabId]);
@@ -467,11 +479,24 @@ function handleOpen(gen, socket) {
   } catch (err) {
     log('hello send failed', String(err));
   }
+  sendNotificationPreference(socket);
   startPingLoop(gen, socket);
   flushOutbox();
   log('connected', maskBridgeUrl(wsUrl));
   if (activeTask && activeTask.dispatchedAt) {
     setTimeout(function () { recoverActiveTask(); }, 300);
+  }
+}
+
+/* Tell the assistant our saved notification switch (after hello, on every reconnect). */
+function sendNotificationPreference(socket) {
+  if (!socket || socket.readyState !== WS_OPEN) return false;
+  try {
+    socket.send(JSON.stringify(buildSetNotifications(settings.showBalloonNotifications !== false)));
+    return true;
+  } catch (err) {
+    log('notification preference send failed', String(err));
+    return false;
   }
 }
 
@@ -1157,7 +1182,8 @@ chrome.storage.onChanged.addListener(function (changes, areaName) {
     requestRestart('storage');
   }
   if (changes[STORAGE_KEYS.settings] && changes[STORAGE_KEYS.settings].newValue) {
-    settings = Object.assign({ focusDeepSeek: true }, changes[STORAGE_KEYS.settings].newValue);
+    settings = normalizeSettings(changes[STORAGE_KEYS.settings].newValue);
+    sendNotificationPreference(ws);
     refreshUi();
   }
 });

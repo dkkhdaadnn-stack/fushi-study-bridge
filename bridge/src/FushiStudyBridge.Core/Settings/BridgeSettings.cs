@@ -30,6 +30,9 @@ public sealed class BridgeSettings
 
     public bool FocusDeepSeek { get; set; }
 
+    /// <summary>是否显示 Windows 右下角托盘气泡通知（由扩展设置页同步；默认开启）。</summary>
+    public bool ShowBalloonNotifications { get; set; } = true;
+
     public string PromptTemplate { get; set; } = DefaultPromptTemplate.Text;
 
     /// <summary>拼接好的扩展配对地址（不落盘，不写日志）。</summary>
@@ -48,6 +51,7 @@ public sealed class BridgeSettings
             ContextBefore = ContextBefore,
             ContextAfter = ContextAfter,
             FocusDeepSeek = FocusDeepSeek,
+            ShowBalloonNotifications = ShowBalloonNotifications,
             PromptTemplate = PromptTemplate,
         };
     }

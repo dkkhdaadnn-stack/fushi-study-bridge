@@ -4,7 +4,7 @@
 
 ## 提交 Issue 前
 
-- 先搜索已有 Issue；确认使用的是最新 Release（当前 `v0.1.0`）。
+- 先搜索已有 Issue；确认使用的是最新 Release（当前 `v0.2.0`）。
 - Bug 报告请附：Windows 版本、Edge 版本、Fushi 版本、复现步骤与预期/实际结果。
 - **不要**附上 token、`settings.json`、未脱敏日志、字幕正文或个人路径；日志请先删掉/替换敏感片段。
 - 扩展/网页相关问题可附不含账号信息的截图。
@@ -14,7 +14,7 @@
 环境：Windows x64、.NET 6 SDK、Node.js 20+、Microsoft Edge（可选，用于浏览器测试）。
 
 ```powershell
-# 托盘助手：构建 + 测试（95 项，含 2 个可选 LIVE 只读测试）
+# 托盘助手：构建 + 测试（96 项，含 2 个可选 LIVE 只读测试；不启用 --live 时 94 passed + 2 skipped）
 cd bridge
 dotnet build FushiStudyBridge.sln -c Release
 dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj -c Release -- --live

@@ -9,7 +9,7 @@ const ID = '11111111-2222-4333-8444-555555555555';
 const TEXT = '  请结合上一句，解释「浮世」在这里的含义。\n\n要求：\n- 用中文\n- 不超过 100 字  ';
 
 test('parseIncoming accepts any JSON object with a string type; unknown types are allowed through', () => {
-  const ok = P.parseIncoming(JSON.stringify({ type: 'ready', server: 'FushiStudyBridge', version: '0.1.0' }));
+  const ok = P.parseIncoming(JSON.stringify({ type: 'ready', server: 'FushiStudyBridge', version: '0.2.0' }));
   assert.equal(ok.ok, true);
   assert.equal(ok.message.type, 'ready');
 
@@ -40,12 +40,20 @@ test('parseIncoming rejects malformed or non-object frames', () => {
 });
 
 test('buildHello / buildPing / buildAck match the protocol contract exactly', () => {
-  assert.deepEqual(P.buildHello(), { type: 'hello', version: '0.1.0' });
+  assert.deepEqual(P.buildHello(), { type: 'hello', version: '0.2.0' });
   assert.deepEqual(P.buildHello('9.9.9'), { type: 'hello', version: '9.9.9' });
   assert.deepEqual(P.buildPing(), { type: 'ping' });
   assert.deepEqual(P.buildAck(ID), { type: 'ack', id: ID, kind: 'accepted' });
   assert.deepEqual(P.buildAck(123), { type: 'ack', id: '123', kind: 'accepted' });
   assert.deepEqual(Object.keys(P.buildAck(ID)).sort(), ['id', 'kind', 'type']);
+});
+
+test('buildSetNotifications sends the exact boolean switch expected by the assistant', () => {
+  assert.deepEqual(P.buildSetNotifications(false), { type: 'set-notifications', enabled: false });
+  assert.deepEqual(P.buildSetNotifications(true), { type: 'set-notifications', enabled: true });
+  assert.deepEqual(P.buildSetNotifications(undefined), { type: 'set-notifications', enabled: false });
+  assert.deepEqual(P.buildSetNotifications(1), { type: 'set-notifications', enabled: true });
+  assert.deepEqual(Object.keys(P.buildSetNotifications(true)).sort(), ['enabled', 'type']);
 });
 
 test('buildResult: sent -> ok true, state sent, empty detail', () => {

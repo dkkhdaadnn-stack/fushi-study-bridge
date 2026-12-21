@@ -53,7 +53,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _startupNotes.Add(new StartupNote(warning, load.RecoveredFromInvalid ? BridgeBalloonKind.Error : BridgeBalloonKind.Warning));
         }
 
-        _ui = new WinFormsUiBridge(_logger);
+        _ui = new WinFormsUiBridge(_logger, () => _settings.ShowBalloonNotifications);
 
         _appIcon = TrayIconFactory.Create();
         _menu = new TrayMenu(
@@ -81,6 +81,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _server = new BridgeWebSocketServer(_logger);
         _server.ConnectionStateChanged += OnServerConnectionStateChanged;
+        _server.MessageReceived += OnServerMessage;
         _client = new FushiClient(_logger);
         _orchestrator = new BridgeOrchestrator(() => _settings, _client, _server, _ui, _logger);
         _hotkeys = new HotkeyManager(_logger);
@@ -168,6 +169,48 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void OnServerConnectionStateChanged()
     {
         _ui.Post(UpdateConnectionUi);
+    }
+
+    private void OnServerMessage(BridgeInboundMessage message)
+    {
+        if (message.Kind != BridgeInboundKind.SetNotifications)
+        {
+            return;
+        }
+
+        var enabled = message.Enabled;
+        _ui.Post(() => ApplyNotificationPreference(enabled));
+    }
+
+    /// <summary>扩展设置页的“右下角弹窗通知”开关：写回 settings.json 并立即生效。</summary>
+    private void ApplyNotificationPreference(bool? enabled)
+    {
+        if (_shutdown)
+        {
+            return;
+        }
+
+        if (enabled is not bool value)
+        {
+            _logger.Warn("收到无效的通知偏好消息（enabled 缺失或不是布尔值），已忽略。");
+            return;
+        }
+
+        if (_settings.ShowBalloonNotifications == value)
+        {
+            _logger.Debug($"通知偏好未变化：右下角弹窗通知已{(value ? "开启" : "关闭")}。");
+            return;
+        }
+
+        var updated = _settings.Clone();
+        updated.ShowBalloonNotifications = value;
+        var saved = _store.Save(updated, out var error);
+        _settings = updated;
+        _logger.Info($"扩展更新通知偏好：右下角弹窗通知已{(value ? "开启" : "关闭")}（saved={saved}）。");
+        if (!saved)
+        {
+            _logger.Warn("保存通知偏好失败（本次会话仍生效）：" + (error ?? "未知错误"));
+        }
     }
 
     private void UpdateConnectionUi()
@@ -484,6 +527,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         try
         {
+            _server.MessageReceived -= OnServerMessage;
             _orchestrator.Dispose();
         }
         catch

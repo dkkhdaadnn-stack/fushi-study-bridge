@@ -135,3 +135,15 @@ fushi_cli.exe video player --json --no-launch
 `ProcessCmdKey` / `ProcessDialogKey` / `WndProc` 层提前接管按键，避免
 `Ctrl+A/C/V/X/Z`、`Ctrl+Backspace` 等文本框编辑快捷键在 `KeyDown` 之前被吞掉，
 从而支持只用一个 `Ctrl`（或 `Alt` / `Shift`）加其他键的组合。
+
+## 右下角弹窗通知开关
+
+设置页（扩展选项页）的 `showBalloonNotifications` 开关保存在
+`chrome.storage.local` 的 `fsbSettings` 中；扩展在每次连接（`hello` 之后）以及开关变更时
+通过回环 WebSocket 发送 `set-notifications`（`enabled: boolean`）。
+托盘助手收到后把 `showBalloonNotifications` 写入 `settings.json`、更新内存设置，
+并让 `WinFormsUiBridge` 在调用 `NotifyIcon.ShowBalloonTip` 前检查该开关：
+关闭时跳过气泡（`DEBUG: 右下角弹窗通知已关闭，跳过气泡通知。`），
+日志、托盘状态、扩展 popup 和设置页「最近错误」不受影响。
+扩展未连接时助手沿用 `settings.json` 中最后保存的值；重连后扩展会重发偏好。
+旧版扩展不发送该消息时保持现有值（缺省 `true`）。

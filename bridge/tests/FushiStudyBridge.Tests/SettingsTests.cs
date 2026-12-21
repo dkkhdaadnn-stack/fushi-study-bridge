@@ -16,6 +16,7 @@ internal static class SettingsTests
         tests.Add(new TestCase("Settings: valid edge values are accepted", ValidEdgeValues));
         tests.Add(new TestCase("Settings: partial file is completed and token generated", PartialFileCompleted));
         tests.Add(new TestCase("Settings: Save writes camelCase UTF-8 (no BOM) and round-trips", SaveRoundTrip));
+        tests.Add(new TestCase("Settings: showBalloonNotifications defaults on, round-trips, and repairs invalid values", NotificationPreferenceRoundTrip));
         tests.Add(new TestCase("Settings: unwritable data dir degrades gracefully without throwing", UnwritableDataDirDegrades));
         tests.Add(new TestCase("Paths: --data-dir overrides env; env overrides default", DataDirPrecedence));
         tests.Add(new TestCase("Paths: pairing URL and single-instance mutex name", PairingUrlAndMutex));
@@ -44,6 +45,7 @@ internal static class SettingsTests
         Assert.Equal(1, s.ContextBefore);
         Assert.Equal(1, s.ContextAfter);
         Assert.False(s.FocusDeepSeek);
+        Assert.True(s.ShowBalloonNotifications);
         Assert.Contains("{{title}}", s.PromptTemplate);
         Assert.Contains("{{cue}}", s.PromptTemplate);
         Assert.Contains("{{context}}", s.PromptTemplate);
@@ -71,6 +73,7 @@ internal static class SettingsTests
         Assert.Equal(1, root.GetProperty("contextBefore").GetInt32());
         Assert.Equal(1, root.GetProperty("contextAfter").GetInt32());
         Assert.False(root.GetProperty("focusDeepSeek").GetBoolean());
+        Assert.True(root.GetProperty("showBalloonNotifications").GetBoolean());
         Assert.Contains("{{cue}}", root.GetProperty("promptTemplate").GetString());
 
         var reload = store.LoadOrCreate();
@@ -101,6 +104,7 @@ internal static class SettingsTests
             ContextBefore = 3,
             ContextAfter = 0,
             FocusDeepSeek = true,
+            ShowBalloonNotifications = false,
             PromptTemplate = "标题：{{title}}\r\n当前：{{cue}}\r\n位置：{{position}}\r\n上下文：{{context}}",
         };
         Assert.True(store.Save(custom, out var error), error ?? "Save 应成功。");
@@ -116,6 +120,7 @@ internal static class SettingsTests
         Assert.Equal(3, reloaded.Settings.ContextBefore);
         Assert.Equal(0, reloaded.Settings.ContextAfter);
         Assert.True(reloaded.Settings.FocusDeepSeek);
+        Assert.False(reloaded.Settings.ShowBalloonNotifications);
         Assert.Equal(custom.PromptTemplate, reloaded.Settings.PromptTemplate);
     }
 
@@ -193,6 +198,7 @@ internal static class SettingsTests
   ""contextBefore"": -5,
   ""contextAfter"": 99,
   ""focusDeepSeek"": ""no"",
+  ""showBalloonNotifications"": ""off"",
   ""promptTemplate"": ""   ""
 }";
         File.WriteAllText(Path.Combine(dataDir, "settings.json"), raw, new UTF8Encoding(false));
@@ -210,6 +216,7 @@ internal static class SettingsTests
         Assert.Contains("contextBefore", joined);
         Assert.Contains("contextAfter", joined);
         Assert.Contains("focusDeepSeek", joined);
+        Assert.Contains("showBalloonNotifications", joined);
         Assert.Contains("promptTemplate", joined);
 
         Assert.Equal(47831, s.Port);
@@ -222,6 +229,7 @@ internal static class SettingsTests
         Assert.Equal(0, s.ContextBefore);
         Assert.Equal(10, s.ContextAfter);
         Assert.False(s.FocusDeepSeek);
+        Assert.True(s.ShowBalloonNotifications);
         Assert.Equal(DefaultPromptTemplate.Text, s.PromptTemplate);
         Assert.True(result.Saved, "修复后应写回归一化设置。");
 
@@ -301,6 +309,7 @@ internal static class SettingsTests
             Hotkey = "Ctrl+Alt+K",
             HotkeyCurrent = "Ctrl+Shift+K",
             FushiCliPath = "C:\\工具\\fushi_cli.exe",
+            ShowBalloonNotifications = false,
         };
         Assert.True(store.Save(settings, out var error));
         Assert.Null(error);
@@ -309,6 +318,7 @@ internal static class SettingsTests
         var json = Encoding.UTF8.GetString(bytes);
         Assert.Contains("工具", json);
         Assert.Contains("\"promptTemplate\"", json);
+        Assert.Contains("\"showBalloonNotifications\": false", json);
         Assert.DoesNotContain("\"extraPrompt\"", json);
         Assert.DoesNotContain("pairingUrl", json);
 
@@ -319,11 +329,52 @@ internal static class SettingsTests
         Assert.Equal(settings.FushiCliPath, loaded.FushiCliPath);
         Assert.Equal(settings.Hotkey, loaded.Hotkey);
         Assert.Equal(settings.HotkeyCurrent, loaded.HotkeyCurrent);
+        Assert.False(loaded.ShowBalloonNotifications);
 
         // 调用方可以在 Save 后继续修改对象；磁盘上是保存时的快照。
         settings.Port = 49111;
         var loadedAgain = store.LoadOrCreate().Settings;
         Assert.Equal(49000, loadedAgain.Port);
+    }
+
+    private static async Task NotificationPreferenceRoundTrip()
+    {
+        await Task.CompletedTask;
+        using var temp = TempDir.Create();
+        var dataDir = Path.Combine(temp.Path, "data");
+        Directory.CreateDirectory(dataDir);
+        var settingsPath = Path.Combine(dataDir, "settings.json");
+        var token = "0123456789abcdef0123456789abcdef";
+
+        // 旧版 settings.json 没有该字段：默认开启，并补写进文件。
+        File.WriteAllText(settingsPath, $"{{\"port\":47831,\"token\":\"{token}\"}}", new UTF8Encoding(false));
+        var store = new SettingsStore(dataDir);
+        var loaded = store.LoadOrCreate();
+        Assert.Empty(loaded.Warnings);
+        Assert.True(loaded.Settings.ShowBalloonNotifications);
+        using (var doc = JsonDocument.Parse(File.ReadAllText(settingsPath, Encoding.UTF8)))
+        {
+            Assert.True(doc.RootElement.GetProperty("showBalloonNotifications").GetBoolean());
+        }
+
+        // 关闭后落盘，重新加载仍为关闭；Clone 也保留该值。
+        var updated = loaded.Settings.Clone();
+        updated.ShowBalloonNotifications = false;
+        Assert.False(updated.Clone().ShowBalloonNotifications);
+        Assert.True(store.Save(updated, out var error), error ?? "Save 应成功。");
+        var reloaded = store.LoadOrCreate();
+        Assert.Empty(reloaded.Warnings);
+        Assert.False(reloaded.Settings.ShowBalloonNotifications);
+
+        // 非法类型：给出警告并回退默认 true，不崩溃。
+        File.WriteAllText(settingsPath, $"{{\"port\":47831,\"token\":\"{token}\",\"showBalloonNotifications\":\"off\"}}", new UTF8Encoding(false));
+        var repaired = store.LoadOrCreate();
+        Assert.True(repaired.Settings.ShowBalloonNotifications);
+        Assert.Contains("showBalloonNotifications", string.Join(" ", repaired.Warnings));
+        using (var doc = JsonDocument.Parse(File.ReadAllText(settingsPath, Encoding.UTF8)))
+        {
+            Assert.True(doc.RootElement.GetProperty("showBalloonNotifications").GetBoolean());
+        }
     }
 
     private static async Task UnwritableDataDirDegrades()

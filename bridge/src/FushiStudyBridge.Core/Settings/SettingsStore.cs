@@ -231,6 +231,19 @@ public sealed class SettingsStore
                     }
                 }
 
+                // showBalloonNotifications（扩展设置页的“右下角弹窗通知”开关；缺省开启）
+                if (TryGetProperty(root, "showBalloonNotifications", out var showBalloonElement))
+                {
+                    if (showBalloonElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        settings.ShowBalloonNotifications = showBalloonElement.GetBoolean();
+                    }
+                    else
+                    {
+                        warnings.Add("showBalloonNotifications 应为 true/false，已使用默认值 true（显示右下角弹窗通知）。");
+                    }
+                }
+
                 // promptTemplate
                 if (TryGetProperty(root, "promptTemplate", out var templateElement))
                 {
@@ -502,6 +515,9 @@ public sealed class SettingsStore
         [JsonPropertyName("focusDeepSeek")]
         public bool FocusDeepSeek { get; set; }
 
+        [JsonPropertyName("showBalloonNotifications")]
+        public bool ShowBalloonNotifications { get; set; } = true;
+
         [JsonPropertyName("promptTemplate")]
         public string PromptTemplate { get; set; } = "";
 
@@ -516,6 +532,7 @@ public sealed class SettingsStore
             ContextBefore = settings.ContextBefore,
             ContextAfter = settings.ContextAfter,
             FocusDeepSeek = settings.FocusDeepSeek,
+            ShowBalloonNotifications = settings.ShowBalloonNotifications,
             PromptTemplate = settings.PromptTemplate,
         };
     }

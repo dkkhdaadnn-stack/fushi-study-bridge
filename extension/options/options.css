@@ -411,6 +411,11 @@ code {
 .save-state.is-ok { color: var(--green); }
 .save-state.is-error { color: var(--red); }
 
+.notify-state {
+  display: block;
+  margin: 6px 0 0 2px;
+}
+
 /* ---------- usage ---------- */
 
 .usage-grid {

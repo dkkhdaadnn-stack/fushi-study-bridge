@@ -12,7 +12,7 @@
       <img class="hero-icon" src="../assets/icons/icon128.png" width="56" height="56" alt="">
       <div class="hero-copy">
         <p class="eyebrow">FUSHI STUDY BRIDGE</p>
-        <h1>浮世学习桥 <span class="hero-version" id="versionBadge">v0.1.0</span></h1>
+        <h1>浮世学习桥 <span class="hero-version" id="versionBadge">v0.2.0</span></h1>
         <p class="hero-sub">把 Fushi 学习助手生成的提示词，送进你已经登录的 DeepSeek 对话里。只在本机通信，不读取密码或 Cookie。</p>
       </div>
     </div>
@@ -82,9 +82,33 @@
       </form>
     </section>
 
-    <section class="card" aria-labelledby="usageHeading">
+    <section class="card" aria-labelledby="notifyHeading">
       <div class="section-head">
         <span class="step-chip">2</span>
+        <div>
+          <h2 id="notifyHeading">右下角弹窗通知</h2>
+          <p class="section-sub">控制桌面托盘助手是否在屏幕右下角弹出气泡提醒，切换后立即保存。</p>
+        </div>
+      </div>
+      <label class="check-row" for="showBalloonNotifications">
+        <input
+          id="showBalloonNotifications"
+          type="checkbox"
+          checked
+          aria-describedby="notifyHelp notifySaveState"
+        >
+        <span class="check-copy">
+          <strong>显示右下角弹窗通知</strong>
+          <span>开启后，发送成功、复制到剪贴板或出错时，桌面助手会在屏幕右下角弹出气泡提醒。关闭后不再显示这些气泡；日志、托盘菜单状态以及本页的「最近错误」仍会保留。</span>
+        </span>
+      </label>
+      <p id="notifyHelp" class="hint">切换后立即保存，无需点击「保存并重连」。桌面助手连接时会自动同步；断开时会在下次连接后生效。</p>
+      <p id="notifySaveState" class="save-state notify-state" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card" aria-labelledby="usageHeading">
+      <div class="section-head">
+        <span class="step-chip">3</span>
         <div>
           <h2 id="usageHeading">使用说明</h2>
           <p class="section-sub">扩展不会主动发送任何内容——只有收到热键产生的 <code>prompt</code> 消息才会写入并发送。</p>
@@ -114,7 +138,7 @@
 
     <section class="card" aria-labelledby="privacyHeading">
       <div class="section-head">
-        <span class="step-chip">3</span>
+        <span class="step-chip">4</span>
         <div>
           <h2 id="privacyHeading">权限与隐私</h2>
           <p class="section-sub">只申请完成本职工作所需的最小权限。</p>
@@ -122,7 +146,7 @@
       </div>
       <div class="privacy-grid">
         <ul class="permission-list">
-          <li><code>storage</code><span>保存配对地址、焦点选项与最近错误到本机扩展存储。</span></li>
+          <li><code>storage</code><span>保存配对地址、焦点与通知选项、最近错误到本机扩展存储。</span></li>
           <li><code>tabs</code><span>查找、切换或打开 <code>chat.deepseek.com</code> 标签页，并记录上次使用的标签页。</span></li>
           <li><code>alarms</code><span>作为 MV3 Service Worker 的兜底唤醒，断线后自动重连。</span></li>
           <li><code>scripting</code><span>对安装扩展前就已打开的 DeepSeek 标签页补注入内容脚本。</span></li>
@@ -169,11 +193,15 @@
           <dt>刚安装 / 重新加载扩展后，旧标签页不响应</dt>
           <dd>扩展会尝试自动补注入内容脚本；若仍失败，刷新一次 <code>chat.deepseek.com</code> 即可。无需重新登录。</dd>
         </div>
+        <div>
+          <dt>按了热键，但没有右下角弹窗提醒</dt>
+          <dd>先看上面的「右下角弹窗通知」开关是否开启；关闭时助手不会弹出气泡，但仍会写入日志、更新托盘菜单状态，并在本页显示「最近错误」。</dd>
+        </div>
       </dl>
     </section>
 
     <footer class="page-footer">
-      <p>Fushi Study Bridge 扩展 <span id="footerVersion">v0.1.0</span> · 协议版本 0.1.0 · 仅用于本机学习辅助</p>
+      <p>Fushi Study Bridge 扩展 <span id="footerVersion">v0.2.0</span> · 协议版本 0.2.0 · 仅用于本机学习辅助</p>
       <p>遇到无法解决的问题，请在托盘助手或项目目录查看日志；不要把手里的配对 token 发给他人。</p>
     </footer>
   </main>

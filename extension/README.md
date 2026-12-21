@@ -1,4 +1,4 @@
-# Fushi Study Bridge — Edge / Chromium 扩展（v0.1.0）
+# Fushi Study Bridge — Edge / Chromium 扩展（v0.2.0）
 
 把 **Fushi 学习助手**通过热键生成的提示词，安全地送进你已经登录的
 `https://chat.deepseek.com` 对话输入框并自动发送。
@@ -6,7 +6,7 @@
 **不读取 Cookie / 密码，不做任何登录绕过，也不会在无人操作时自动发送内容**。
 
 - 清单版本：Manifest V3
-- 版本 / 协议：`0.1.0`（接口契约见仓库的 [`docs/protocol.md`](../docs/protocol.md)）
+- 版本 / 协议：`0.2.0`（接口契约见仓库的 [`docs/protocol.md`](../docs/protocol.md)）
 - 实测浏览器：Microsoft Edge **159.0.4402.55**（headless，独立临时 profile）
 - 最低声明版本：Chromium 116（推荐 120+；`chrome.alarms` 的 30 秒周期与 WebSocket 保活在较新版本更稳定）
 
@@ -14,7 +14,7 @@
 
 ## 1. 安装（解压加载到 Edge）
 
-1. 解压 `dist/fushi-study-bridge-extension-v0.1.0.zip`。
+1. 解压 `dist/fushi-study-bridge-extension-v0.2.0.zip`。
    zip 顶层是 **`fushi-study-bridge-extension/`** 文件夹，`manifest.json` 就在它里面。
 2. Edge 地址栏打开 `edge://extensions` → 打开左下角「开发人员模式」。
 3. 点击「加载解压缩的扩展」→ 选择解压出来的 `fushi-study-bridge-extension` 文件夹。
@@ -38,7 +38,10 @@
    - 非十六进制/过短的 token 只会给出黄色提示，不阻止保存（便于兼容助手侧调整）。
 4. 可选项「发送时切换到 DeepSeek 标签页」（默认开，存于 `chrome.storage.local.fsbSettings.focusDeepSeek`）。
    关闭后会在后台标签页里尝试写入并发送；部分系统会限制后台页面焦点，可能无法确认发送成功（此时提示词仍留在输入框里）。
-5. 在 Edge 打开 `https://chat.deepseek.com` 并**手动登录**。登录 / 人机验证由你本人完成，扩展只负责提示。
+5. 「右下角弹窗通知」开关（默认开，存于 `fsbSettings.showBalloonNotifications`）：切换后立即保存；
+   桌面助手已连接时实时同步，未连接时在下次连接后自动同步。关闭后助手不再显示右下角气泡，
+   但日志、托盘菜单状态以及 popup/设置页的「最近错误」仍保留；不需要重新配对。
+6. 在 Edge 打开 `https://chat.deepseek.com` 并**手动登录**。登录 / 人机验证由你本人完成，扩展只负责提示。
 
 ### 连接状态与角标
 
@@ -51,7 +54,7 @@
 
 Popup 展示：连接状态与详情、令牌打码后的配对地址、待处理数量、桌面助手版本、最近结果、
 正在处理的提示词 / 排队数量、最近错误（可清除），以及「打开 DeepSeek」「重新连接」「设置」按钮。
-设置页展示同样的连接状态 + 使用说明 + 权限说明 + 故障排查。
+设置页展示同样的连接状态 + 配对地址 +「右下角弹窗通知」开关 + 使用说明 + 权限说明 + 故障排查。
 
 ## 3. 使用
 
@@ -70,7 +73,8 @@ Popup 展示：连接状态与详情、令牌打码后的配对地址、待处�
 
 | 方向 | 消息 | 行为 |
 | --- | --- | --- |
-| 扩展 → 助手 | `hello` `{type,version:"0.1.0"}` | WebSocket `open` 后第一帧 |
+| 扩展 → 助手 | `hello` `{type,version:"0.2.0"}` | WebSocket `open` 后第一帧 |
+| 扩展 → 助手 | `set-notifications` `{type,enabled:boolean}` | `hello` 后立即发送；重连/开关变更时重发；助手据此写入 `showBalloonNotifications` 并控制右下角气泡（旧助手会忽略未知类型） |
 | 扩展 → 助手 | `ping` `{type:"ping"}` | 每 20 秒；45 秒内没有任何入站帧则判定心跳超时并重连 |
 | 扩展 → 助手 | `ack` `{type:"ack",id,kind:"accepted"}` | 通过校验并进入处理队列后立刻发送（每个有效 prompt 一次；重复 id 会重新 ack） |
 | 扩展 → 助手 | `result` `{type,id,ok,state,detail}` | `sent` / `queued` / `error`；`ok` 由 `state` 推导，`detail` ≤240 字符 |
@@ -176,7 +180,7 @@ node tests/browser/run.mjs --fast   # 跳过 30 秒的“无输入框超时”�
 - `tests/url.test.js`：配对地址校验（仅 loopback、`ws://`、端口、`/ws`、token、规范化、警告、打码、关闭码文案）。
 - `tests/tabs.test.js`：`isDeepSeekUrl` 防仿冒；active / 上次使用 / 聚焦窗口 / discarded 的选标签偏好；状态文案与角标映射。
 - `tests/text.test.js`：写入校验的文本归一化、严格与空白宽松比较、截断/缺失拒绝、preview/detail/snippet。
-- `tests/protocol.test.js`：入站 JSON 解析、未知类型、`prompt` 校验与 `text` 原样保留、meta 清洗、`hello/ping/ack/result` 消息形状（含 `queued.ok=true`、`error.ok=false`）。
+- `tests/protocol.test.js`：入站 JSON 解析、未知类型、`prompt` 校验与 `text` 原样保留、meta 清洗、`hello/ping/ack/result/set-notifications` 消息形状（含 `queued.ok=true`、`error.ok=false`）。
 - `tests/selectors.test.js`（基于 `tests/helpers/mini-dom.js` 的零依赖迷你 DOM，29 例）：
   主输入框选择、decoy 排除、contenteditable/textarea 兜底、隐藏/禁用/只读、发送按钮多信号、结构性兜底、
   停止按钮（停止生成 / Stop / tooltip 包装 / 方形图标）绝不误选、禁用发送 + 草稿 → busy、空输入 → 非 busy、
@@ -195,9 +199,10 @@ node tests/browser/run.mjs --fast   # 跳过 30 秒的“无输入框超时”�
 - 用 Node 内建模块手写 RFC 6455 mock 助手（`mock-ws-server.mjs`）：支持握手、帧、`hello→ready`、`ping→pong`，
   记录全部入站消息；测试可主动下发 `prompt` / 未知类型 / 非法 prompt、断开连接等。
 - 自写极简 CDP 驱动（`cdp.mjs`，Node 24 内建 `WebSocket` + `fetch`），不依赖 Playwright/Puppeteer。
-- 覆盖（25 个用例，详见 `tests/browser/artifacts/summary.json` 与 `run.mjs` 顶部注释）：
-  - T0 初次安装：`unconfigured`、空角标、自动打开设置页、**alarm 已注册（0.5 min）**；
+- 覆盖（26 个用例，详见 `tests/browser/artifacts/summary.json` 与 `run.mjs` 顶部注释）：
+  - T0 初次安装：`unconfigured`、空角标、自动打开设置页、**alarm 已注册（0.5 min）**、通知开关默认开启；
   - T1/T2/T2b：设置页拒绝非法/非回环地址且不保存；保存合法地址后规范化、存 `bridgeUrl`、立刻连接、`hello` 首帧、`ready`、`ON`、打码；换端口立即重连到新助手并切回；旧 socket 关闭；
+  - T2c：通知开关关→立即保存并发送 `set-notifications=false`（不触发重连）；重连后重新发送 false；再开→发送 true；`focusDeepSeek` 不被开关操作重置；
   - T3/T5/T15：popup 连接状态、打码 token、最近结果、最近错误显示与「清除」、「打开 DeepSeek」聚焦已有标签、截图；
   - T4：**没有 DeepSeek 标签页 → 自动打开** → 原生 setter + input + Enter → **含首尾空白/空行/emoji 的多行文本逐字一致** → `ack → sent`；`sendClicks=0`、`stopClicks=0`、`directWrites=0`；
   - T4b/T4c：未知 type 忽略；空文本 prompt → 不 ack、直接 `error`、不碰标签页；重复 id 重放结果且不重复写入；
@@ -281,7 +286,7 @@ extension/
 │  └─ browser/                # 隔离 Edge 端到端 harness + mock 页面/助手 + artifacts
 ├─ README.md
 ├─ package.json               # 仅脚本，无依赖
-└─ dist/fushi-study-bridge-extension-v0.1.0.zip   # 打包产物（顶层含 fushi-study-bridge-extension/）
+└─ dist/fushi-study-bridge-extension-v0.2.0.zip   # 打包产物（顶层含 fushi-study-bridge-extension/）
 ```
 
 ## 11. 打包
@@ -290,22 +295,20 @@ extension/
 node tools/package.mjs       # 或 npm run package
 ```
 
-生成 `dist/fushi-study-bridge-extension-v0.1.0.zip`，zip 内顶层目录为 **`fushi-study-bridge-extension/`**，
+生成 `dist/fushi-study-bridge-extension-v0.2.0.zip`，zip 内顶层目录为 **`fushi-study-bridge-extension/`**，
 其中直接包含 `manifest.json`（以及 README、测试、源码、截图证据）。解压后把该文件夹加载为“解压缩的扩展”即可。
 zip 不包含 `dist/` 自身与任何临时文件。
 
 ## 验证记录
 
-_（2026-12-20，Windows，Node v24.19.0，Microsoft Edge 159.0.4402.55；另见 `tests/browser/artifacts/summary.json`）_
+_（2026-12-21，Windows，Node v24.19.0，Microsoft Edge 159.0.4402.55；另见 `tests/browser/artifacts/summary.json`）_
 
-- 单元 / 契约 / 静态测试：`node --test "tests/*.test.js"` → **83 passed / 0 failed**
-  （url 11、tabs 11、text 10、protocol 12、selectors 30、manifest 9）。
+- 单元 / 契约 / 静态测试：`node --test "tests/*.test.js"` → **84 passed / 0 failed**
+  （url 11、tabs 11、text 10、protocol 13、selectors 30、manifest 9）。
 - 语法检查：`node tests/check-syntax.mjs` → **25/25** 个 js/mjs 文件通过 `node --check`。
-- 浏览器端到端：`node tests/browser/run.mjs` → **25 passed / 0 failed**（约 80 秒；Edge 159 独立临时 profile，
+- 浏览器端到端：`node tests/browser/run.mjs` → **26 passed / 0 failed**（约 80 秒；Edge 159 独立临时 profile，
   CDP Fetch 拦截 + 本地 mock 页面 + 本地 mock 助手；含 20 秒 ping 观察与 30 秒“无输入框”超时用例）。
-- 打包后验证：`dist/fushi-study-bridge-extension-v0.1.0.zip`（45 个条目）解压到临时目录，逐文件 SHA-256 与源码比对
-  （0 缺失 / 0 不一致）；再以解压出的文件夹为扩展目录运行 `node tests/browser/run.mjs --fast`
-  → **24 passed / 0 failed**（`--fast` 跳过 30 秒的 T20 超时用例）。
+- 打包后验证：`dist/fushi-study-bridge-extension-v0.2.0.zip`（45 个条目）解压到临时目录，逐文件 SHA-256 与源码比对（0 缺失 / 0 不一致）；校验和见 `dist/SHA256SUMS.txt` 与 Release 附件。
 - 2026-12-20 12:33 实况验证：在真实已登录的 DeepSeek 标签页按 `Ctrl+Alt+G`，当前字幕提示词成功写入并
   发送（`result state=sent`），DeepSeek 返回了自然翻译 / 语法拆解回答。这是唯一一次真实账号发送。
 - 其它自动化浏览器测试仍使用 `%TEMP%\fsb-edge-test-*` 临时 profile 的 headless Edge，结束后删除；

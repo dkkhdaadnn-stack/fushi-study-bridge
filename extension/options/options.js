@@ -4,8 +4,9 @@
 
   var C = globalThis.FushiCore || {};
   var MSG = C.MSG || {};
-  var VERSION = C.VERSION || '0.1.0';
+  var VERSION = C.VERSION || '0.2.0';
   var STORAGE_KEYS = C.STORAGE_KEYS || { bridgeUrl: 'bridgeUrl', settings: 'fsbSettings', publicState: 'fsbPublicState' };
+  var DEFAULT_SETTINGS = C.DEFAULT_SETTINGS || { focusDeepSeek: true, showBalloonNotifications: true };
   var parseBridgeUrl = C.parseBridgeUrl || function () { return { ok: false, error: '内部错误：URL 校验模块未加载。' }; };
   var connectionLabel = C.connectionLabel || function (s) { return s || '未知状态'; };
 
@@ -33,6 +34,8 @@
     fieldError: $('fieldError'),
     fieldWarnings: $('fieldWarnings'),
     focusDeepSeek: $('focusDeepSeek'),
+    notify: $('showBalloonNotifications'),
+    notifySaveState: $('notifySaveState'),
     saveButton: $('saveButton'),
     clearButton: $('clearButton'),
     saveState: $('saveState')
@@ -42,8 +45,25 @@
   var savedPending = false;
   var saving = false;
   var pollTimer = null;
+  var lastConnectionStatus = 'unconfigured';
+  var notifySaving = false;
 
   function setText(el, text) { if (el) el.textContent = text == null ? '' : String(text); }
+
+  function normalizeSettings(raw) {
+    var source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return {
+      focusDeepSeek: Object.prototype.hasOwnProperty.call(source, 'focusDeepSeek') ? source.focusDeepSeek !== false : DEFAULT_SETTINGS.focusDeepSeek !== false,
+      showBalloonNotifications: Object.prototype.hasOwnProperty.call(source, 'showBalloonNotifications') ? source.showBalloonNotifications !== false : DEFAULT_SETTINGS.showBalloonNotifications !== false
+    };
+  }
+
+  async function mergeSettings(patch) {
+    var stored = await chrome.storage.local.get([STORAGE_KEYS.settings]);
+    var next = normalizeSettings(Object.assign({}, stored && stored[STORAGE_KEYS.settings], patch));
+    await chrome.storage.local.set({ [STORAGE_KEYS.settings]: next });
+    return next;
+  }
 
   function sendMessage(message) {
     return new Promise(function (resolve) {
@@ -63,6 +83,11 @@
   function setSaveState(text, kind) {
     setText(els.saveState, text || '');
     els.saveState.className = 'save-state' + (kind === 'ok' ? ' is-ok' : kind === 'error' ? ' is-error' : '');
+  }
+
+  function setNotifyState(text, kind) {
+    setText(els.notifySaveState, text || '');
+    els.notifySaveState.className = 'save-state notify-state' + (kind === 'ok' ? ' is-ok' : kind === 'error' ? ' is-error' : '');
   }
 
   function hideFieldMessages() {
@@ -89,6 +114,7 @@
     if (!state || typeof state !== 'object') return;
     var conn = state.connection || {};
     var status = conn.status || 'unconfigured';
+    lastConnectionStatus = status;
     els.statusPill.className = STATUS_CLASSES[status] || STATUS_CLASSES.unconfigured;
     setText(els.statusLabel, connectionLabel(status));
     setText(els.connectionDetail, conn.detail || '等待桌面助手连接信息…');
@@ -152,7 +178,12 @@
     try {
       var payload = {};
       payload[STORAGE_KEYS.bridgeUrl] = parsed.url;
-      payload[STORAGE_KEYS.settings] = { focusDeepSeek: !!els.focusDeepSeek.checked };
+      var storedSettings = await chrome.storage.local.get([STORAGE_KEYS.settings]);
+      payload[STORAGE_KEYS.settings] = normalizeSettings(Object.assign(
+        {},
+        storedSettings && storedSettings[STORAGE_KEYS.settings],
+        { focusDeepSeek: !!els.focusDeepSeek.checked }
+      ));
       await chrome.storage.local.set(payload);
       storedBridgeUrl = parsed.url;
       els.input.value = parsed.url; // normalized form (trimmed, loopback host, token re-encoded)
@@ -196,8 +227,35 @@
     }
   }
 
+  /* 右下角弹窗通知：切换即保存；SW 监听 fsbSettings 变化后通过 ws 同步给桌面助手。 */
+  async function handleNotifyChange() {
+    if (notifySaving) return;
+    notifySaving = true;
+    var enabled = !!els.notify.checked;
+    els.notify.disabled = true;
+    setNotifyState('正在保存…', '');
+    try {
+      await mergeSettings({ showBalloonNotifications: enabled });
+      var connected = lastConnectionStatus === 'connected';
+      var message = enabled
+        ? '已开启并保存：右下角弹窗通知会恢复显示。'
+        : '已关闭并保存：桌面助手不再显示右下角弹窗通知。';
+      if (!connected) {
+        message = (enabled ? '已开启并保存' : '已关闭并保存') + '；桌面助手连接后自动同步。';
+      }
+      setNotifyState(message, 'ok');
+    } catch (err) {
+      els.notify.checked = !enabled;
+      setNotifyState('保存失败：' + String((err && err.message) || err), 'error');
+    } finally {
+      notifySaving = false;
+      els.notify.disabled = false;
+    }
+  }
+
   els.form.addEventListener('submit', handleSubmit);
   els.clearButton.addEventListener('click', handleClear);
+  els.notify.addEventListener('change', handleNotifyChange);
 
   els.input.addEventListener('input', function () {
     hideFieldMessages();
@@ -225,8 +283,12 @@
       savedPending = false;
     }
     if (changes[STORAGE_KEYS.settings] && document.activeElement !== els.focusDeepSeek) {
-      var settings = changes[STORAGE_KEYS.settings].newValue || {};
-      els.focusDeepSeek.checked = settings.focusDeepSeek !== false;
+      var settings = normalizeSettings(changes[STORAGE_KEYS.settings].newValue);
+      els.focusDeepSeek.checked = settings.focusDeepSeek;
+      if (document.activeElement !== els.notify) els.notify.checked = settings.showBalloonNotifications;
+    } else if (changes[STORAGE_KEYS.settings] && document.activeElement === els.focusDeepSeek) {
+      var changedSettings = normalizeSettings(changes[STORAGE_KEYS.settings].newValue);
+      if (document.activeElement !== els.notify) els.notify.checked = changedSettings.showBalloonNotifications;
     }
   });
 
@@ -242,7 +304,9 @@
       storedBridgeUrl = stored[STORAGE_KEYS.bridgeUrl] || '';
       els.input.value = storedBridgeUrl;
       var settings = stored[STORAGE_KEYS.settings] || {};
-      els.focusDeepSeek.checked = settings.focusDeepSeek !== false;
+      var normalized = normalizeSettings(settings);
+      els.focusDeepSeek.checked = normalized.focusDeepSeek;
+      els.notify.checked = normalized.showBalloonNotifications;
     } catch (_err) {
       /* no stored values yet */
     }
