@@ -158,10 +158,15 @@ fushi_cli.exe video player --json --no-launch
 - 三个窗口使用原生标题栏（统一应用图标）并设置 `AutoScaleDimensions = 96x96` +
   `AutoScaleMode.Dpi`；自绘圆角、描边、开关与滚动条按 `DeviceDpi` 缩放。已用
   PerMonitorV2 / 125% 逐张检查三窗口布局；未实现深色主题或主题切换。
-- 0.4.1 起 `DialogUi.ApplyWindowChrome` 在窗口句柄创建与显示时调用 `DwmSetWindowAttribute`：
-  `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`，`DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`
-  （Windows 11 22000+），隐藏系统在窗口四周绘制的 1px 细边框；原生标题栏、关闭按钮、
-  圆角与 DWM 阴影保留。旧版 Windows 不支持该属性时静默忽略，保持默认边框。
+- 窗口细边框（0.4.4 最终修复）：0.4.1–0.4.3 用 `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`
+  只是让 DWM 不再绘制 1px 边框，该 1px 边框区域变成透明；深色桌面/窗口在后面透出来时仍像一条
+  黑线。窗口表面截图（CUA/PrintWindow/DrawToBitmap）不含 DWM frame，因此之前误判已修好。
+  0.4.4 起 `DialogUi.ApplyWindowChrome` 在 HandleCreated/Shown 时把 `DWMWA_BORDER_COLOR` 设为
+  与对话框底色一致的不透明 COLORREF（`DialogUi.ToColorRef(form.BackColor)`：#F5F6FA →
+  `0x00FAF6F5`），1px 边框与内容背景融为一体；`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`
+  保留圆角，原生标题栏/按钮/DWM 阴影不变。旧版 Windows 忽略该属性，保持默认边框。已在真实桌面
+  合成画面上用 `CopyFromScreen` 逐像素验证三个窗口；固定集成测试 `chrome-border-color` 拒绝
+  回退到 `DWMWA_COLOR_NONE`。
 - 弹窗设置窗口用两列网格放五个分类开关，总开关关闭时分类开关 `Enabled=false` 但保留
   `.Checked`；`OnShown` 后按实际内容高度收缩窗口并把高度限制在工作区内，避免高 DPI
   固定高度留下大片空白。
@@ -219,7 +224,8 @@ Edge 加载的是安装目录/解压目录里的扩展副本；替换安装目�
   非 LIVE 时 96 项（94 passed + 2 skipped）；LIVE 只读测试需要 Fushi 正在播放带字幕的视频。
 - **固定集成测试**：`bridge/tests/FushiStudyBridge.IntegrationTests`（WinForms + 真实
   `TrayApplicationContext`/WebSocket + 发布 exe/`FakeFushiCli`/`WM_HOTKEY`）：
-  `version-compare` 版本比较；`icon-assets` 检查 `extension/assets/icons` 与
+  `version-compare` 版本比较；`chrome-border-color` 验证 DWM 边框色为 #F5F6FA 的 COLORREF
+  而不是 `DWMWA_COLOR_NONE`；`icon-assets` 检查 `extension/assets/icons` 与
   `TrayIconFactory.RenderBitmap` 逐像素一致；`version-mismatch-ui` 验证旧/同/新三种版本下的
   托盘状态行、tooltip、WARN 只提示一次；`popup-settings-save` 三轮真实保存与主/分类控件联动；
   `category-gates` 在发布 exe 上用 `WM_HOTKEY` 验证关闭发送结果/警告/错误/总开关时的跳过日志与

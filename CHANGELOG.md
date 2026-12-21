@@ -2,6 +2,25 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.4.4] - 2026-12-21
+
+### 二级窗口“黑线”真正修复
+
+- **0.4.1–0.4.3 的修复为什么没生效**：那几版把 `DWMWA_BORDER_COLOR` 设为 `DWMWA_COLOR_NONE`（调用返回 S_OK）。但 `NONE` 只是不绘制 DWM 边框，窗口四周仍保留 1px 的透明框区；当桌面或后方窗口是深色时，从这条缝里透出来，看起来仍是一条黑线。当时用 CUA/PrintWindow 只截到窗口表面（不含 DWM 绘制的 1px 边框），因此误判为已修好。
+- **0.4.4 的做法**：`DialogUi.ApplyWindowChrome` 把 `DWMWA_BORDER_COLOR` 设为与对话框底色一致的不透明 COLORREF（新增纯函数 `DialogUi.ToColorRef(form.BackColor)`；`DialogPalette.Background` `#F5F6FA` → `0x00FAF6F5`），DWM 绘制的 1px 边框就与内容背景完全同色、无缝融合；`DWMWA_WINDOW_CORNER_PREFERENCE = ROUND` 保留，原生标题栏、关闭按钮、圆角与阴影不变；旧版 Windows 忽略该属性，沿用默认边框。
+- **真实桌面逐像素验证**（直接启动探针在可见桌面用 `Graphics.CopyFromScreen` 截屏，125% / dpi=120，不是窗口表面截图）：
+  - 修复前弹窗设置左框像素 `(10,10,10)`（深色桌面透出），内容从下一个像素 `(245,246,250)` 开始；右侧/底边同样透出后方背景。
+  - 修复后弹窗设置、自定义提示词、自定义快捷键三个窗口的左右底边与顶边边框像素均为 `(245,246,250)`，与内容/底色一致；弹窗设置仅四个圆角弧外正常露出桌面，提示词与快捷键边框环 0 个深色像素。
+- 新增固定集成测试 `chrome-border-color`：断言 `#F5F6FA → 0x00FAF6F5`，并显式拒绝 `DWMWA_COLOR_NONE`（`0xFFFFFFFE`）回退；固定集成测试由 5 项增至 **6 项**。
+- `docs/architecture.md`、`bridge/README.md`、`bridge/tests/dialog-ui-evidence.txt` F 节与 `integration-evidence.txt` 已更正此前“无边框”的失实描述并记录本次实际测量。
+- 扩展逻辑未改，仅随助手版本同步为 **0.4.4** 并重跑测试、重新打包（否则 0.4.3 扩展会收到版本不一致提示）。
+
+### 验证
+
+- 托盘助手：Release 构建 0 warning / 0 error；非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 **6 / 6**（约 12.6 秒）；联合端到端 **13 / 13**（0.4.4 exe + 0.4.4 扩展）。
+- 扩展：语法 **25 / 25**；单元/契约/静态 **85 / 85**；隔离 Edge **26 / 26**；打包 v0.4.4 zip **46 个条目**、`897,008` 字节，解压逐文件 SHA-256 一致，`--fast` **25 / 25**。
+- 发布物：exe `137,090,167` 字节，SHA-256 `0bd0d2079b38cac0262fe67cdf6083532d88ae87243d72e2bc7cb73510779640`；扩展 zip `897,008` 字节，SHA-256 `91f6666d40a806e1a2dfa877ce239bbbaa9011308a3d41599a4dad36a62e3621`；完整包与校验和见 Release 附件。
+
 ## [0.4.3] - 2026-12-21
 
 ### 扩展与助手版本不一致提示
@@ -204,7 +223,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.4
 [0.4.3]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.3
 [0.4.2]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.2
 [0.4.1]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.1

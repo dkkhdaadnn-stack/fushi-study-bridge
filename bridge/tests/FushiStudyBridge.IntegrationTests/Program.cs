@@ -58,6 +58,7 @@ internal static class Program
         var tests = new (string Name, Action Run)[]
         {
             ("version-compare", TestVersionCompare),
+            ("chrome-border-color", TestChromeBorderColor),
             ("icon-assets", TestIconAssets),
             ("version-mismatch-ui", TestVersionMismatchUi),
             ("popup-settings-save", TestPopupSettingsSave),
@@ -121,6 +122,29 @@ internal static class Program
         Check(BridgeVersion.Compare("v0.4.3", "0.4.3") == null, "leading v is not comparable");
         Check(BridgeVersion.Compare("", "0.4.3") == null, "empty side is not comparable");
         Check(BridgeVersion.Compare(null, "0.4.3") == null, "null side is not comparable");
+    }
+
+    /* ================================================================== */
+    /* 1b. Native frame border color blends with the dialog background     */
+    /* ================================================================== */
+
+    private static void TestChromeBorderColor()
+    {
+        var dialogUi = AppAssembly.GetType("FushiStudyBridge.App.DialogUi", true)!;
+        var palette = AppAssembly.GetType("FushiStudyBridge.App.DialogPalette", true)!;
+        var background = (Color)palette.GetField("Background", AllStatic)!.GetValue(null)!;
+        var toColorRef = dialogUi.GetMethod("ToColorRef", AllStatic)
+            ?? throw new Exception("DialogUi.ToColorRef not found");
+
+        var actual = (int)toColorRef.Invoke(null, new object[] { background })!;
+        var expected = background.R | (background.G << 8) | (background.B << 16);
+        Check(background == Color.FromArgb(245, 246, 250), "DialogPalette.Background changed; update border expectations explicitly");
+        Check(actual == expected, $"COLORREF mismatch: 0x{actual:X8}, expected 0x{expected:X8}");
+        Check(actual == 0x00FAF6F5, $"expected opaque #F5F6FA COLORREF 0x00FAF6F5, got 0x{actual:X8}");
+        Check(actual != unchecked((int)0xFFFFFFFE), "must not use DWMWA_COLOR_NONE: it leaves a transparent 1px gap that shows dark desktop as a black line");
+        var transparentFallback = (int)toColorRef.Invoke(null, new object[] { Color.Transparent })!;
+        Check(transparentFallback == expected, "transparent color must fall back to DialogPalette.Background");
+        Console.WriteLine($"  chrome-border: DialogPalette.Background #{background.R:X2}{background.G:X2}{background.B:X2} -> COLORREF 0x{actual:X8} (opaque, not DWMWA_COLOR_NONE)");
     }
 
     /* ================================================================== */

@@ -1,85 +1,77 @@
-Fushi Study Bridge 0.4.3 — 固定集成测试与 CI 证据（2026-12-21）
-===========================================================================
+Fushi Study Bridge 0.4.4 — 固定集成测试、窗口边框实测与 CI 证据（2026-12-21）
+=================================================================================
 
-A. 本地固定集成测试（Release，发布 exe 137,090,167 字节 / SHA-256 b7cbc950…20036a）
+A. 本地固定集成测试（Release；0.4.4 exe 137,090,167 字节 / SHA-256 0bd0d207…779640）
    命令（在 bridge/ 目录）：
      dotnet run --project tests\FushiStudyBridge.IntegrationTests\FushiStudyBridge.IntegrationTests.csproj -c Release -- --exe publish\FushiStudyBridge.exe
-   完整输出：
+   结果：RESULT: 6 passed, 0 failed (6 tests, 12.6s)
+   关键输出：
 PASS  version-compare (2 ms)
+  chrome-border: DialogPalette.Background #F5F6FA -> COLORREF 0x00FAF6F5 (opaque, not DWMWA_COLOR_NONE)
+PASS  chrome-border-color (3 ms)
   icon-export: 16/32/48/128/1024 PNG pixel-match TrayIconFactory.RenderBitmap
-PASS  icon-assets (39 ms)
-  older extension 0.4.2 → "状态：已连接扩展 0.4.2 · 请重新加载扩展" / tooltip "Fushi Study Bridge · 扩展 0.4.2 较旧，请重新加载扩展"
-  matching extension 0.4.3 → "状态：已连接扩展"
+PASS  icon-assets (48 ms)
+  older extension 0.4.3 → "状态：已连接扩展 0.4.3 · 请重新加载扩展" / tooltip "Fushi Study Bridge · 扩展 0.4.3 较旧，请重新加载扩展"
+  matching extension 0.4.4 → "状态：已连接扩展"
   newer extension 99.0.0 → "状态：已连接扩展 99.0.0 · 请升级托盘助手" / tooltip "Fushi Study Bridge · 扩展 99.0.0 较新，请升级助手"
   WARN counts: old=1, old-reconnect=1, matching=1, newer=2 (once per mismatched version per session)
-PASS  version-mismatch-ui (3438 ms)
+PASS  version-mismatch-ui (3500 ms)
 dialog-1 initial master,warnings,startup=True,True,True categoriesEnabled=True
-after-dialog-1
 dialog-1 saved: master=True,send=True,actions=True,warnings=False,errors=True,startup=False
-dialog-1 logHasSaveLine=True
 dialog-2 initial master,warnings,startup=True,False,False categoriesEnabled=True
 dialog-2 after master off categoriesEnabled=False,False values=False,False
-after-dialog-2
 dialog-2 saved: master=False,send=True,actions=True,warnings=False,errors=True,startup=False
-dialog-2 logHasSaveLine=True
 dialog-3 initial master,warnings,startup=False,False,False categoriesEnabled=False
-after-dialog-3
 dialog-3 saved: master=True,send=True,actions=True,warnings=True,errors=True,startup=False
-dialog-3 logHasSaveLine=True
-PASS  popup-settings-save (2632 ms)
+PASS  popup-settings-save (2638 ms)
   gate send-off: 弹窗设置中「发送结果」已关闭，跳过气泡通知。
   gate warning-off: 弹窗设置中「提醒与警告」已关闭，跳过气泡通知。
   gate error-off: 弹窗设置中「失败与错误」已关闭，跳过气泡通知。
   gate master-off: 右下角弹窗通知已关闭，跳过气泡通知。
-PASS  category-gates (5810 ms)
+PASS  category-gates (6449 ms)
 
-RESULT: 5 passed, 0 failed (5 tests, 11.9s)
+B. 窗口边框黑线：0.4.4 实测（真实桌面截屏，不是窗口表面截图）
+   背景：0.4.1–0.4.3 把 DWMWA_BORDER_COLOR 设为 DWMWA_COLOR_NONE（DwmSetWindowAttribute 返回 0）。
+   但 NONE 只是不绘制 1px DWM 边框，框区变成透明；桌面/后方窗口若是深色，透出来仍像一条黑线。
+   CUA/PrintWindow 等窗口表面截图不含 DWM 框，所以之前误判已修复。实际桌面截屏（直接启动探针，
+   Graphics.CopyFromScreen，125% / dpi=120）证据：
+   - 修复前（NONE）：弹窗设置 ext frame (716,309)-(1843,1063)；左侧框像素 (10,10,10)（深色桌面），
+     内容从下一个像素 (245,246,250) 开始；右侧框像素与后方壁纸同色（透明）；底边同理。
+   - 修复后（DWMWA_BORDER_COLOR = #F5F6FA -> COLORREF 0x00FAF6F5）：同一位置左侧框像素
+     (245,246,250)，与内容背景一致；右侧框 (245,246,250)；底边 (245,246,250)；顶边 (245,246,250)
+     紧邻标题栏 (243,243,243)。无深色线。
+   - 三个对话框（修复后，同为 125%）：
+       * 弹窗设置 ext (716,309)-(1843,1063)：直边边框全部 (245,246,250)；仅四个圆角弧外正常露出
+         深色桌面（12 个环上像素，位于圆角切角处）。
+       * 自定义提示词 ext (8,0)-(1285,989)：左右底顶边框 (245,246,250)；边框环深色像素 0。
+       * 自定义快捷键 ext (8,0)-(1160,829)：左右底顶边框 (245,246,250)；边框环深色像素 0。
+   - 实现：DialogUi.ApplyWindowChrome 在 HandleCreated/Shown 设置
+       corner preference ROUND(2) + border COLORREF = DialogUi.ToColorRef(form.BackColor)
+     （ToColorRef 对透明色回退 DialogPalette.Background）；原生标题栏/按钮/圆角/阴影保持。
+   - 固定集成测试 chrome-border-color 断言 #F5F6FA -> 0x00FAF6F5 且明确拒绝 0xFFFFFFFE (NONE)。
+   - 实际桌面截图与临时探针未提交（含桌面背景）；逐像素结果记录于此与 dialog-ui-evidence.txt F 节。
 
-   说明：
-   - 版本提示测试用真实 TrayApplicationContext + 真实回环 WebSocket 服务 + ClientWebSocket 测试客户端；
-     测试设置关闭了「提醒与警告」气泡以避免测试时弹桌面气泡，但状态行、tooltip 与 WARN 日志照常验证。
-   - 弹窗保存三轮用真实 ShowTraySettings / TraySettingsDialog 控件与真实保存按钮；数据目录隔离在
-     bridge/.test-tmp/integration 下并在测试后清理。
-   - 分类门控启动真实发布 exe（--data-dir 隔离、FakeFushiCli、无扩展连接、WM_HOTKEY 走真实热键处理），
-     每例检查跳过日志、实际行为日志（提示词已复制 / 未生成提示词 error 分类）与无异常。
-   - icon-assets 将 TrayIconFactory.RenderBitmap 输出与 extension/assets/icons 下 5 个 PNG 逐像素比对；
-     若托盘徽标代码改了却忘记运行 TrayIconExportProbe，此测试会失败。
-
-B. 相关扩展验证（同一版本）
-   - node tests/check-syntax.mjs → 25/25 JS 文件通过
-   - node --test "tests/*.test.js" → 85 passed / 0 failed（新增 tabs.test.js 版本比较/提示文案 2 项）
-   - node tests/browser/run.mjs → 26 passed / 0 failed（新增 T21：黄条/重新加载按钮/升级提示/隐藏）
-   - 打包 dist/fushi-study-bridge-extension-v0.4.3.zip：46 个条目、896,816 字节
-     SHA-256 4eb576e15073ab0f10f8a357c6de4f0e85ba5c50004ab6cc1075093e090735af；
+C. 扩展与联合验证（0.4.4；扩展逻辑无变化，版本/产物更新）
+   - node tests/check-syntax.mjs → 25/25
+   - node --test "tests/*.test.js" → 85 passed / 0 failed
+   - node tests/browser/run.mjs → 26 passed / 0 failed（含 T21 版本提示）
+   - 打包 dist/fushi-study-bridge-extension-v0.4.4.zip：46 个条目、897,008 字节，
+     SHA-256 91f6666d40a806e1a2dfa877ce239bbbaa9011308a3d41599a4dad36a62e3621；
      解压逐文件 SHA-256 对比 0 缺失 / 0 不一致；解压目录 run.mjs --fast → 25 passed / 0 failed。
-   - 截图：extension/tests/browser/artifacts/popup-version-mismatch.png（扩展 0.4.3 vs 助手 99.0.0）、
-     options-version-mismatch.png；bridge/tests/TrayMenuProbe/tray-menu-preview-version-mismatch.png。
-   - 联合端到端（tests/joint/e2e.mjs）：13 passed / 0 failed（真实 0.4.3 exe + 0.4.3 扩展 + mock DeepSeek）。
+   - 联合端到端（tests/joint/e2e.mjs）：13 passed / 0 failed（真实 0.4.4 exe + 0.4.4 扩展 + mock DeepSeek）。
 
-C. 版本检查
+D. 版本检查
    $ node scripts/version.mjs check
-   OK version 0.4.3 is consistent across code, config, tests and current docs.
-   （本版 0.4.2 -> 0.4.3 由 node scripts/version.mjs set 批量更新 26 个文件 63 处；
-    CHANGELOG、bridge/README.md、历史证据与 SHA256SUMS 人工维护。）
+   OK version 0.4.4 is consistent across code, config, tests and current docs.
+   本版 0.4.3 -> 0.4.4 由 set 批量更新 26 个文件 67 处；CHANGELOG、bridge/README.md、历史证据与
+   SHA256SUMS 人工维护。
 
-D. GitHub Actions CI — 已实测通过
-   workflow：.github/workflows/ci.yml（push main / pull_request / workflow_dispatch）
-   - bridge 任务：版本检查 → dotnet build → 96 项核心测试 → publish → 5 项固定集成测试 → 联合端到端
-   - extension 任务：语法 25/25 → 单元/契约 85/85 → 打包 → 解压逐文件 SHA-256 比对 → 解压包内完整 26 项隔离 Edge 套件
-   首次运行 50729476308 暴露 CI 的 Node 20 在 Windows 无内建 WebSocket 且 --test glob 未展开；
-   workflow 两个 setup-node 改为 Node 24 后重跑通过。
-   通过运行：https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/runs/50729790762
-   head = f87cb1214631b4b11bb858a5a44cad74bd9773eb
-   - bridge job id 156540799606 — success：
-       Version consistency: OK version 0.4.3 is consistent across code, config, tests and current docs.
-       Core tests: RESULT: 94 passed, 0 failed, 2 skipped (total selected 96)
-       Integration tests: RESULT: 5 passed, 0 failed (5 tests, 12.7s)
-       Joint end-to-end: JOINT E2E PASSED: 13 checks
-   - extension job id 156540799312 — success：
-       Syntax: 25/25 JavaScript files passed node --check.
-       Unit/contract: tests 85 / pass 85 / fail 0
-       package verified: 46 files match source
-       Extracted-package Edge suite: 26 passed, 0 failed, 0 skipped.
-   运行页：https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/workflows/ci.yml
+E. GitHub Actions CI
+   workflow：.github/workflows/ci.yml（windows-latest；Node 24；bridge + extension 两个任务）
+   - 0.4.3 首次运行 50729476308 暴露 Node 20 缺 WebSocket/--test glob 后，改 Node 24 的运行
+     50729790762 与最终提交 d3058f9 的运行 50730180407 均全绿（历史记录）。
+   - 0.4.4 运行：见 https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/workflows/ci.yml
+     （本轮提交后由 CI 自动执行；bridge：版本检查/构建/96 核心测试/publish/6 集成测试/联合端到端；
+      extension：语法 25/85 单元/打包/解压逐文件 SHA-256 校验/解压包内 26 项隔离 Edge 套件）。
 
 说明：本文件仅含合成字幕/测试图像/临时隔离路径与版本哈希，不含真实用户字幕、token 或账号信息。

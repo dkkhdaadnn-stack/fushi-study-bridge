@@ -42,9 +42,9 @@ Windows 托盘助手 + Edge 浏览器扩展。只读 Fushi、只在本机通信�
 
 | 文件 | 说明 |
 |---|---|
-| **`fushi-study-bridge-v0.4.3.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
+| **`fushi-study-bridge-v0.4.4.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
 | `FushiStudyBridge.exe` | 只想要托盘助手：.NET 6 自包含单文件（Windows x64，约 131 MiB，无需另装 .NET） |
-| `fushi-study-bridge-extension-v0.4.3.zip` | 只要 Edge 扩展 |
+| `fushi-study-bridge-extension-v0.4.4.zip` | 只要 Edge 扩展 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
 
 > 托盘助手 exe 超过 GitHub 普通仓库 100 MiB 的单文件上限，所以只放在 Release 附件里；仓库里是源码、文档和测试。
@@ -103,7 +103,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 ## 测试与文档
 
-- 测试与 CI：托盘助手 **94 passed + 2 skipped**（96 项，LIVE 只读测试需 Fushi 正在播放视频）、固定集成测试 **5 项**（版本提示、弹窗保存三轮、分类门控、图标逐像素同源、版本比较）、扩展 **85/85** 单元/契约测试 + **26/26** 隔离浏览器测试、联合端到端 **13/13**。`.github/workflows/ci.yml` 每次推送/PR 自动运行构建、版本一致性检查、上述测试、扩展打包校验与解压后浏览器套件。测试输出与证据已脱敏，保存在 `bridge/tests/`、`extension/tests/` 和 `tests/joint/`。
+- 测试与 CI：托盘助手 **94 passed + 2 skipped**（96 项，LIVE 只读测试需 Fushi 正在播放视频）、固定集成测试 **6 项**（版本比较、DWM 边框底色、版本提示、弹窗保存三轮、分类门控、图标逐像素同源）、扩展 **85/85** 单元/契约测试 + **26/26** 隔离浏览器测试、联合端到端 **13/13**。`.github/workflows/ci.yml` 每次推送/PR 自动运行构建、版本一致性检查、上述测试、扩展打包校验与解压后浏览器套件。测试输出与证据已脱敏，保存在 `bridge/tests/`、`extension/tests/` 和 `tests/joint/`。
 - 托盘助手细节（构建、设置、字幕、协议）：[bridge/README.md](bridge/README.md)
 - 扩展安装、DOM 策略与权限：[extension/README.md](extension/README.md)
 - 架构与通信协议：[docs/architecture.md](docs/architecture.md) · [docs/protocol.md](docs/protocol.md)

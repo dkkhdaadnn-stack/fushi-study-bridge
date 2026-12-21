@@ -943,7 +943,6 @@ internal static class DialogUi
 {
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwaBorderColor = 34;
-    private const int DwmwaColorNone = unchecked((int)0xFFFFFFFE);
     private const int DwmwcpRound = 2;
 
     [DllImport("dwmapi.dll")]
@@ -1023,8 +1022,10 @@ internal static class DialogUi
     }
 
     /// <summary>
-    /// Windows 11：保留原生标题栏与窗口阴影/圆角，但让 DWM 不绘制窗口四周的 1px 细边框
-    /// （否则浅色内容贴边时会看到一条灰黑细线）；旧版 Windows 忽略返回值，退回系统默认边框。
+    /// Windows 11：保留原生标题栏、圆角与窗口阴影；把 DWM 在窗口四周绘制的 1px 边框颜色设置为
+    /// 与对话框底色一致，使边框与内容背景融为一体。不能用 DWMWA_COLOR_NONE：那会抑制绘制后
+    /// 留下 1px 透明边，深色桌面/窗口从后面透出来时看起来仍是一条黑线（0.4.1–0.4.3 的误判）。
+    /// 旧版 Windows 忽略该属性，退回系统默认边框。
     /// </summary>
     public static void ApplyWindowChrome(Form form)
     {
@@ -1039,8 +1040,10 @@ internal static class DialogUi
 
                 var corner = DwmwcpRound;
                 _ = DwmSetWindowAttribute(form.Handle, DwmwaWindowCornerPreference, ref corner, sizeof(int));
-                var none = DwmwaColorNone;
-                _ = DwmSetWindowAttribute(form.Handle, DwmwaBorderColor, ref none, sizeof(int));
+
+                // COLORREF = 0x00BBGGRR；跟随对话框自身不透明底色，三个二级窗口当前都是 DialogPalette.Background。
+                var border = ToColorRef(form.BackColor);
+                _ = DwmSetWindowAttribute(form.Handle, DwmwaBorderColor, ref border, sizeof(int));
             }
             catch
             {
@@ -1050,6 +1053,13 @@ internal static class DialogUi
 
         form.HandleCreated += (_, _) => Apply();
         form.Shown += (_, _) => Apply();
+    }
+
+    /// <summary>把不透明背景色转成 Win32 COLORREF（0x00BBGGRR）；透明/异常输入回退 DialogPalette.Background。</summary>
+    public static int ToColorRef(Color color)
+    {
+        var opaque = color.A == 255 ? color : DialogPalette.Background;
+        return opaque.R | (opaque.G << 8) | (opaque.B << 16);
     }
 
     /// <summary>品牌横幅：左侧应用图标，右侧为眉题、页面标题与一句说明。</summary>

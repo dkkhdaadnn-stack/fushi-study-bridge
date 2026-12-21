@@ -436,13 +436,13 @@ async function runSuite() {
     await waitFor(() => ctx.serverA.helloCount >= 1, { timeout: 12000, label: 'hello after options save' });
     const client = ctx.serverA.connections[ctx.serverA.connections.length - 1];
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.4.3');
+    assert.equal(client.hello.version, '0.4.4');
     assert.equal(client.messages[0].type, 'hello', 'hello must be the first frame after connect');
     assert.equal(await getStoredBridgeUrl(), ctx.serverA.url, 'stored URL should be trimmed/normalized');
     assert.equal(parseBridgeUrl(await getStoredBridgeUrl()).ok, true);
 
     const state = await waitForPublic((s) => s.connection.status === 'connected' && s.connection.server === 'FushiStudyBridge', { timeout: 8000, label: 'connected + ready' });
-    assert.equal(state.connection.serverVersion, '0.4.3');
+    assert.equal(state.connection.serverVersion, '0.4.4');
     assert.equal(state.connection.urlMasked.includes('…'), true, 'masked URL must hide the token');
     assert.equal(state.connection.urlMasked.includes(ctx.serverA.token), false);
     assert.equal(await getBadgeText(), 'ON');
@@ -1037,7 +1037,7 @@ async function runSuite() {
     assert.ok(ctx.serverA.connections.length > connsBefore, 'a fresh connection should exist');
     const client = ctx.serverA.latest;
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.4.3');
+    assert.equal(client.hello.version, '0.4.4');
     assert.equal(client.messages[0].type, 'hello');
     assert.ok(badgesSeen.has('!') || badgesSeen.has('…'), 'badge should briefly show a non-ON reconnect state; saw: ' + Array.from(badgesSeen).join(','));
     log('badge values seen during reconnect:', Array.from(badgesSeen).join(' '));
@@ -1102,7 +1102,7 @@ async function runSuite() {
   /* T21: version mismatch hints in popup/options (extension older ↔ helper older) */
   await step('T21 version mismatch: older extension shows reload hint + button; older helper tells user to upgrade; matching hides hint', async () => {
     const before = await getPublicState();
-    assert.equal(before.connection.serverVersion, '0.4.3');
+    assert.equal(before.connection.serverVersion, '0.4.4');
 
     async function reconnectWithHelperVersion(version) {
       ctx.serverA.readyVersion = version;
@@ -1150,7 +1150,7 @@ async function runSuite() {
     log('older helper hint:', popup.versionHintText);
 
     // 3) back to matching versions → hint disappears again
-    await reconnectWithHelperVersion('0.4.3');
+    await reconnectWithHelperVersion('0.4.4');
     await waitFor(async () => {
       const ui = await popupUi();
       return ui.versionHintVisible === false ? ui : null;

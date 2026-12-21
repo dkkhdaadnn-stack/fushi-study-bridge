@@ -1,5 +1,5 @@
-Fushi Study Bridge 0.4.1 — secondary dialog UI evidence (2026-12-21)
-====================================================================
+Fushi Study Bridge 0.4.1–0.4.4 — secondary dialog UI evidence (2026-12-21)
+========================================================================
 
 A. PromptEditorDialog (real dialog via reflection; 96 dpi)
   shown title=Fushi Study Bridge templateBoxes=1 extraBoxes=0
@@ -39,14 +39,32 @@ E. PerMonitorV2 high-DPI render (dpi=120, i.e. 125% scaling; AutoScaleDimensions
   All three were rendered with DrawToBitmap and visually checked: no clipped cards, overlays or
   overlapping footer; custom scrollbar, pill switches, rounded inputs and focus ring scale with DeviceDpi.
 
-F. Window frame (native DWM border suppression)
-  Before 0.4.1 the native Windows 11 1px DWM border showed as a thin dark line on the top/left (and
-  right/bottom) edge of the 二级窗口. DialogUi.ApplyWindowChrome now calls DwmSetWindowAttribute with
-  DWMWA_WINDOW_CORNER_PREFERENCE=DWMWCP_ROUND and DWMWA_BORDER_COLOR=DWMWA_COLOR_NONE on HandleCreated/Shown
-  (older Windows ignores the attribute and keeps its default frame).
-  Verified on the real desktop window at 125% via computer-use window capture (actual CUA screenshot):
-  “弹窗设置” outer bounds 1127x754, rounded corners and native title bar preserved, no dark 1px frame
-  on any edge. Standard Windows shadow and native close button remain.
+F. Window frame — final fix in 0.4.4 (native DWM border color matched to dialog background)
+  History / why 0.4.1–0.4.3 still looked like a black line:
+  - 0.4.1 set DWMWA_WINDOW_CORNER_PREFERENCE=ROUND and DWMWA_BORDER_COLOR=DWMWA_COLOR_NONE. The call
+    returned S_OK, so it looked fixed — and window-surface captures (CUA/PrintWindow/DrawToBitmap) do
+    not include the 1px DWM frame, so they showed no line either.
+  - A real desktop screen capture (Graphics.CopyFromScreen from a directly launched probe, 125%) showed
+    the truth: DWMWA_COLOR_NONE suppresses painting the border but leaves the 1px frame region
+    transparent. With a dark desktop/window behind, that gap is still perceived as a thin black line
+    (measured left frame pixel = (10,10,10) while content starts at (245,246,250)).
+  - 0.4.4 fills that frame with an opaque DWM border color equal to DialogPalette.Background (#F5F6FA):
+    DialogUi.ApplyWindowChrome calls DialogUi.ToColorRef(form.BackColor) -> COLORREF 0x00FAF6F5
+    (R | G<<8 | B<<16) and passes it to DWMWA_BORDER_COLOR; ROUND corner preference stays.
+  - Verified on the actual composited desktop for all three dialogs at 125% (dpi=120):
+      * 弹窗设置 ext frame (716,309)-(1843,1063): left/right/bottom border pixels = (245,246,250),
+        identical to adjacent content; top border = (245,246,250) next to titlebar (243,243,243).
+        Dark pixels on the frame ring occur only in the rounded-corner cutouts where the desktop shows
+        by design (12 pixels around the four corner arcs).
+      * 自定义提示词 ext frame (8,0)-(1285,989): left/right/bottom/top border = (245,246,250); 0 dark
+        pixels on the frame ring.
+      * 自定义快捷键 ext frame (8,0)-(1160,829): left/right/bottom/top border = (245,246,250); 0 dark
+        pixels on the frame ring.
+    Before/after on the same probe: left frame pixel changed from (10,10,10) [transparent gap] to
+    (245,246,250) [seamless background]. Native title bar, caption buttons, rounded corners, snap and
+    shadow are preserved; old Windows ignores the attribute and keeps its default frame.
+  - Regression guard: fixed integration test `chrome-border-color` asserts #F5F6FA -> 0x00FAF6F5 and
+    explicitly rejects DWMWA_COLOR_NONE (0xFFFFFFFE).
 
 G. Tray menu labels (TrayMenuProbe, 1.25 scale, 440x488)
   Rows now read: 自定义提示词 / 自定义快捷键 / 弹窗设置 (ellipses removed; version v0.4.1).
@@ -59,4 +77,5 @@ Notes:
   bridge/tests/HotkeyDialogProbe/hotkey-dialog-preview.png,
   bridge/tests/TraySettingsProbe/tray-settings-preview.png,
   bridge/tests/TrayMenuProbe/tray-menu-preview*.png.
-- High-DPI renders and the CUA window capture were temporary QA observations and are not committed.
+- High-DPI renders, desktop captures and the frame pixel measurements were temporary QA observations
+  and are not committed; measurements are recorded above and in tests/integration-evidence.txt.

@@ -42,7 +42,7 @@ export function sleep(ms) {
 }
 
 export class MockWsServer extends EventEmitter {
-  constructor({ token = crypto.randomBytes(32).toString('hex'), port = 0, name = 'mock-bridge', readyVersion = '0.4.3' } = {}) {
+  constructor({ token = crypto.randomBytes(32).toString('hex'), port = 0, name = 'mock-bridge', readyVersion = '0.4.4' } = {}) {
     super();
     this.token = token;
     this.name = name;
