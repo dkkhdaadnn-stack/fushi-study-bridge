@@ -1,4 +1,4 @@
-Fushi Study Bridge 0.4.1–0.4.4 — secondary dialog UI evidence (2026-12-21)
+Fushi Study Bridge 0.4.1–0.4.5 — secondary dialog UI evidence (2026-12-21)
 ========================================================================
 
 A. PromptEditorDialog (real dialog via reflection; 96 dpi)
@@ -39,7 +39,7 @@ E. PerMonitorV2 high-DPI render (dpi=120, i.e. 125% scaling; AutoScaleDimensions
   All three were rendered with DrawToBitmap and visually checked: no clipped cards, overlays or
   overlapping footer; custom scrollbar, pill switches, rounded inputs and focus ring scale with DeviceDpi.
 
-F. Window frame — final fix in 0.4.4 (native DWM border color matched to dialog background)
+F. Outer window frame — fixed in 0.4.4 (native DWM border color matched to dialog background)
   History / why 0.4.1–0.4.3 still looked like a black line:
   - 0.4.1 set DWMWA_WINDOW_CORNER_PREFERENCE=ROUND and DWMWA_BORDER_COLOR=DWMWA_COLOR_NONE. The call
     returned S_OK, so it looked fixed — and window-surface captures (CUA/PrintWindow/DrawToBitmap) do
@@ -65,10 +65,46 @@ F. Window frame — final fix in 0.4.4 (native DWM border color matched to dialo
     shadow are preserved; old Windows ignores the attribute and keeps its default frame.
   - Regression guard: fixed integration test `chrome-border-color` asserts #F5F6FA -> 0x00FAF6F5 and
     explicitly rejects DWMWA_COLOR_NONE (0xFFFFFFFE).
+  - Note: this fixes only the outer 1px DWM frame. The dark line the user kept seeing on 0.4.4 was
+    INSIDE the window at the header top/left — see section H below.
 
 G. Tray menu labels (TrayMenuProbe, 1.25 scale, 440x488)
   Rows now read: 自定义提示词 / 自定义快捷键 / 弹窗设置 (ellipses removed; version v0.4.1).
   Screenshots regenerated: bridge/tests/TrayMenuProbe/tray-menu-preview*.png.
+
+H. Header seam — REAL root cause and fix in 0.4.5 (DialogHeaderPanel gradient anti-alias)
+  User screenshot of 0.4.4 (1166x834, Hotkey dialog at 125%) was measured pixel by pixel:
+  - Window ext frame x=6..1157, y=2..830; client origin (7,40); titlebar rows 2..39.
+  - Row 40 (first client row / top of brand header): dark gray (122,122,128) across the full width.
+  - Column 7 (first client column / left of brand header): dark gray (119,121,128) for rows 41..162
+    (header height), light background below the header.
+  - Outer frame (x=6, right 1157, bottom 830) was already light/background; the dark line was inside
+    the window, drawn by our own UI — the "top and left" the user reported all along.
+  Root cause:
+  - DialogHeaderPanel.OnPaintBackground filled the whole header with an 18-degree rotated
+    LinearGradientBrush while Graphics.SmoothingMode=AntiAlias. GDI+ anti-aliases the rotated
+    gradient rectangle's first row and first column into a half-transparent edge (~53% coverage);
+    composited over WinForms' black double-buffer it becomes ~ (125,126,134), roughly 52% of the
+    light gradient (238,242,255). Only top and left are affected.
+  - Reproduced in isolation: instantiating the real DialogHeaderPanel and calling DrawToBitmap gave
+    row0=(125,126,134) vs row1=(238,242,255), col0=(125,126,134) vs col1=(238,242,255). Setting
+    SmoothingMode.None for the gradient fill (or inflating the fill beyond the bounds) removed it.
+  Fix (0.4.5):
+  - In DialogUi.DialogHeaderPanel.OnPaintBackground, set SmoothingMode.None before FillRectangle of
+    the gradient, then restore AntiAlias for the soft circular decorations and bottom hairline.
+  Verification (real desktop CopyFromScreen, 125% / dpi=120, all three dialogs; outer 1px frame
+  is also checked):
+  - 弹窗设置 ext (716,309)-(1843,1063), client local (15,52): header top row samples
+    (238,242,255) (240,242,255) (242,243,255) (245,243,255) (234,239,255) == next row exactly;
+    header left col samples all (238,242,255) == next column; min channel sum 728 / 735.
+  - 自定义提示词 ext (48,40)-(1325,1029): top row (238,242,255)…(243,245,255) == next row; left col
+    all (238,242,255) == next column; min sum 735 / 735.
+  - 自定义快捷键 ext (48,40)-(1200,869): same as 弹窗设置; top row matches next row, left col matches
+    next column; min sum 728 / 735.
+  - Outer frame left/right/bottom/top = (245,246,250) for all three (0.4.4 fix retained).
+  - Regression guard: fixed integration test `header-edge-pixels` (7th test) renders the real
+    DialogHeaderPanel and asserts row0/col0 are light and match row1/col1 (would fail on 0.4.4:
+    ~125 vs ~238).
 
 Notes:
 - Probes load the real published App assembly through reflection, use the real controls and event

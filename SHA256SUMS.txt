@@ -1,3 +1,3 @@
-519ca6a09081cfcddb8807324b6c683f87aefedb09486806fc312fb11431c73d  fushi-study-bridge-v0.4.4.zip
-0bd0d2079b38cac0262fe67cdf6083532d88ae87243d72e2bc7cb73510779640  FushiStudyBridge.exe
-91f6666d40a806e1a2dfa877ce239bbbaa9011308a3d41599a4dad36a62e3621  fushi-study-bridge-extension-v0.4.4.zip
+cced774463cf9dcc020043e2106ed76cf126a1123e6664a1425c94d2faf9e22b  fushi-study-bridge-v0.4.5.zip
+2da3081b7f0ecd96818bb827182485ca9367df4784d516776bc9a7563c519950  FushiStudyBridge.exe
+d1adbe181b5b1b14edb77d1598516fe5cd67b57192072dc13928aa54d1823b84  fushi-study-bridge-extension-v0.4.5.zip

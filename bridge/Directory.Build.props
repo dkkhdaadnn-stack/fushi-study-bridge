@@ -3,7 +3,7 @@
     <LangVersion>10.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.4.4</Version>
+    <Version>0.4.5</Version>
     <Product>Fushi Study Bridge</Product>
     <Company>Fushi Study Bridge</Company>
     <Deterministic>true</Deterministic>

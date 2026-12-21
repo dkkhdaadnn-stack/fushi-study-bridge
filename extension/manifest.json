@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Fushi Study Bridge",
   "short_name": "Fushi Bridge",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "把 Fushi 学习助手生成的提示词送入已登录的 chat.deepseek.com 并自动发送；仅通过本机回环 WebSocket 通信。",
   "minimum_chrome_version": "116",
   "icons": {

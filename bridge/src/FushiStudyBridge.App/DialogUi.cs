@@ -195,13 +195,16 @@ internal sealed class DialogHeaderPanel : TableLayoutPanel
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
         var bounds = ClientRectangle;
         if (bounds.Width <= 0 || bounds.Height <= 0)
         {
             return;
         }
 
+        // 填充渐变时必须关闭抗锯齿：旋转角度的 LinearGradientBrush 在 AntiAlias 下会把矩形最上/最左
+        // 1px 画成半透明抗锯齿边，叠在黑色双缓冲底上呈深灰细线（即用户看到的「上面和左边的黑线」）。
+        // 实测：AntiAlias 时首行/首列 ~ (125,126,134)，关闭后与第二行/列 (~238,242,255) 一致。
+        g.SmoothingMode = SmoothingMode.None;
         using (var gradient = new LinearGradientBrush(
                    new Rectangle(0, 0, Math.Max(2, bounds.Width), Math.Max(2, bounds.Height)),
                    DialogPalette.HeaderStart,
@@ -217,6 +220,7 @@ internal sealed class DialogHeaderPanel : TableLayoutPanel
             g.FillRectangle(gradient, bounds);
         }
 
+        g.SmoothingMode = SmoothingMode.AntiAlias;
         var scale = DialogPaint.Scale(this);
         using (var soft = new SolidBrush(Color.FromArgb(52, 199, 210, 254)))
         {

@@ -2,6 +2,23 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.4.5] - 2026-12-21
+
+### 真正找到并修掉二级窗口“黑线”：标题区渐变的首行/首列抗锯齿暗边
+
+- **根因（0.4.4 的 DWM 外框修复并没有解决用户截图里的那条线）**：用户 0.4.4 截图逐像素分析显示，黑线位于窗口**内部**——`(0,40)` 起整行 `(122,122,128)`（标题栏正下方 1px 横线）以及 `(7,41)–(7,162)` 整列 `(119,121,128)`（品牌横幅左侧 1px 竖线，仅 header 高度）。窗口外框本身已是底色。
+- **绘制原因**：`DialogHeaderPanel.OnPaintBackground` 用 18° 旋转的 `LinearGradientBrush` 填充整个 header，且当时 `Graphics.SmoothingMode = AntiAlias`。GDI+ 对抗锯齿的旋转渐变矩形把**首行与首列**画成半透明抗锯齿边，叠在 WinForms 黑色双缓冲底上后变成深灰线；只影响上边与左边，正是用户一直说的「上面和左边」。用同一个 `DialogHeaderPanel` 单独 `DrawToBitmap` 即可稳定复现（未修时首行 `(125,126,134)`，第二行 `(238,242,255)`）。
+- **修复**：填充渐变前设 `g.SmoothingMode = SmoothingMode.None`，`FillRectangle` 后再恢复 `AntiAlias` 画柔和圆形装饰与底部浅色描边。首行/首列现在与相邻行/列完全一致（`(238,242,255)` 起）。
+- **真实桌面验证（125% / dpi=120，`CopyFromScreen`）**：弹窗设置、自定义提示词、自定义快捷键三个对话框的 header 首行 vs 第二行、首列 vs 第二列在多处采样**逐像素相等**（最小通道和 728 / 735，均为浅色渐变）；整窗不再有长条深色行/列；外框四边仍为底色 `(245,246,250)`（0.4.4 的 DWM 边框色修复保留，避免外圈透明缝）。
+- **回归测试**：固定集成测试新增 `header-edge-pixels`（第 7 项），用真实 `DialogHeaderPanel` 渲染并断言首行/首列不暗且与相邻行/列同色；`chrome-border-color` 保留防外框回退。固定集成测试 **7 / 7**。
+- 扩展逻辑未变，仅版本号同步为 **0.4.5** 并重跑测试、重新打包。
+
+### 验证
+
+- 托盘助手：Release 构建 0 warning / 0 error；非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 **7 / 7**（约 12.8 秒）；联合端到端 **13 / 13**。
+- 扩展：语法 **25 / 25**；单元/契约/静态 **85 / 85**；隔离 Edge **26 / 26**；打包 v0.4.5 zip **46 个条目**、`896,851` 字节，解压逐文件 SHA-256 一致，`--fast` **25 / 25**。
+- 发布物：exe `137,090,167` 字节，SHA-256 `2da3081b7f0ecd96818bb827182485ca9367df4784d516776bc9a7563c519950`；扩展 zip `896,851` 字节，SHA-256 `d1adbe181b5b1b14edb77d1598516fe5cd67b57192072dc13928aa54d1823b84`；完整包与校验和见 Release 附件。
+
 ## [0.4.4] - 2026-12-21
 
 ### 二级窗口“黑线”真正修复
@@ -224,7 +241,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.5...HEAD
+[0.4.5]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.5
 [0.4.4]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.4
 [0.4.3]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.3
 [0.4.2]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.2

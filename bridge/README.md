@@ -15,13 +15,13 @@
 
 | 路径 | 说明 |
 |---|---|
-| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.4 为 137,090,167 字节，SHA-256 `0bd0d2079b38cac0262fe67cdf6083532d88ae87243d72e2bc7cb73510779640`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
+| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.5 为 137,090,167 字节，SHA-256 `2da3081b7f0ecd96818bb827182485ca9367df4784d516776bc9a7563c519950`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
 | `src/FushiStudyBridge.Core/` | 核心类库（net6.0，无第三方 NuGet 依赖）：设置、CLI 发现/读取、字幕解析/上下文、Prompt、热键解析、WebSocket 服务、Orchestrator、日志 |
 | `src/FushiStudyBridge.App/` | WinForms 托盘应用（net6.0-windows）：NotifyIcon、菜单、全局热键、剪贴板、气泡、单实例 |
 | `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（96 个用例，含 2 个可选实况测试） |
 | `tests/FakeFushiCli/` | 测试用假 `fushi_cli`（环境变量切换成功/各类失败/超时/参数回显） |
 | `tests/smoke.ps1` | 对**发布产物**的端到端冒烟脚本（Windows PowerShell 5.1+） |
-| `tests/test-results.txt` | 0.4.4 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
+| `tests/test-results.txt` | 0.4.5 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
 | `tests/smoke-results.txt` | v0.1.0 发布产物实机冒烟输出（ALL CHECKS PASSED） |
 | `tests/smoke-bridge.log` | 冒烟时应用写出的真实日志（已核对不含字幕原文/token） |
 | `tests/smoke-hotkey-conflict.log` | 冒烟第 10 步“重复热键 → 1409 警告但不崩溃”的真实日志 |
@@ -118,7 +118,7 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 - 原生标题栏保留标准最小化/关闭/任务栏行为并显示应用图标；窗口内部是浅靛蓝渐变品牌横幅（应用图标 + `FUSHI STUDY BRIDGE` 眉题 + 标题 + 一句说明）。
 - 内容放在白底圆角卡片（`RoundedPanel`）中；输入框是圆角外壳（`InputShell`，聚焦时靛蓝描边 + 柔光环）；按钮为自绘圆角按钮（`RoundedButton`：靛蓝渐变主按钮、白底描边次按钮、Ghost 文字按钮，保留键盘 Tab/Enter/Space/焦点环）；开关是自绘药丸开关（`ToggleSwitch`，继承 `CheckBox`）。
 - `DialogUi.ApplyWindowIcon` 统一标题栏/任务栏图标；`AutoScaleDimensions = 96x96` + `AutoScaleMode.Dpi` 让三个窗口按系统 DPI 放大；绘制时按 `DeviceDpi` 缩放圆角、描边与开关。
-- 窗口细边框最终修复（0.4.4）：0.4.1–0.4.3 曾把 `DWMWA_BORDER_COLOR` 设为 `DWMWA_COLOR_NONE`，但那只让 DWM 不再绘制边框，1px 框区变成透明，深色桌面/窗口在后面透出时仍像一条黑线（窗口表面截图又不含 DWM 框，导致当时误判）。现在 `DialogUi.ApplyWindowChrome` 把边框颜色设为与对话框底色一致的不透明 COLORREF（`ToColorRef(form.BackColor)`：#F5F6FA → `0x00FAF6F5`），1px 边框与内容背景无缝融合；同时保留 `DWMWA_WINDOW_CORNER_PREFERENCE=ROUND`、原生标题栏、关闭按钮与窗口阴影；旧版 Windows 忽略该属性并沿用默认边框。已在真实桌面合成画面逐像素验证三个窗口（见 §13.4 与 `tests/dialog-ui-evidence.txt` F 节）。
+- 窗口外框（0.4.4）与品牌横幅暗边（0.4.5，用户看到的「上面和左边的黑线」）：0.4.1–0.4.3 的 `DWMWA_COLOR_NONE` 留下 1px 透明框区，0.4.4 改为把 `DWMWA_BORDER_COLOR` 设成与对话框底色一致的不透明 COLORREF（`ToColorRef(form.BackColor)`：#F5F6FA → `0x00FAF6F5`），外框与背景无缝融合，并保留 ROUND 圆角、原生标题栏/按钮/阴影。但用户 0.4.4 截图显示黑线在窗口**内部**：标题栏正下方一整行 `(122,122,128)`、品牌横幅左侧一整列 `(119,121,128)`。根因是 `DialogHeaderPanel.OnPaintBackground` 用 18° 旋转 `LinearGradientBrush` 且处于 `SmoothingMode.AntiAlias`，GDI+ 把矩形首行/首列画成半透明抗锯齿暗边叠在黑色缓冲上。0.4.5 在渐变填充时临时 `SmoothingMode.None`，填完恢复 `AntiAlias` 画装饰；三个窗口真实桌面截屏验证 header 首行/首列与相邻行/列逐像素一致（见 §13.4 与 `tests/dialog-ui-evidence.txt` F/H 节）。
 - 三个窗口的行为、控件 `Name`、保存路径与校验规则保持不变；扩展不参与这些界面。
 
 | 窗口 | 界面要点 | 截图 / 证据 |
@@ -202,7 +202,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 1. 右键托盘图标 → **复制配对地址**（或读取 `settings.json` 的 `port` + `token` 自行拼接）：
    `ws://127.0.0.1:47831/ws?token=<32+ 位十六进制 token>`
 2. 粘贴到扩展选项/弹窗的“连接地址”，扩展保存进 `chrome.storage.local.bridgeUrl`。
-3. 扩展连上后立刻发 `{"type":"hello","version":"0.4.4"}`；服务器把该连接标记为“已连接扩展”，
+3. 扩展连上后立刻发 `{"type":"hello","version":"0.4.5"}`；服务器把该连接标记为“已连接扩展”，
    tooltip 变为 `已连接扩展`。版本不一致时按 §4.1.3 显示提示。扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
 4. 若改了 `port` 或 `token`（包括因无效 token 被重新生成），需在托盘重新“复制配对地址”并更新扩展。
 
@@ -410,7 +410,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
   WS `ping`→`pong`（原 payload）、`pong` 忽略、`close` 校验并回显；服务端发出的文本帧一律 FIN、不掩码。
 - 协议错误：未掩码 / RSV 置位 / 未知 opcode / 非法控制帧 / 非法分片 → `1002`；二进制 → `1003`；非法 UTF-8 → `1007`；过大 → `1009`。
   错误连接只影响自己，accept 循环继续，可立即重连。
-- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.4.4"}`（未掩码）。
+- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.4.5"}`（未掩码）。
 - 应用层：`hello`（标记已连接扩展；重复 hello 无害）、`ping`→`{"type":"pong"}`、`ack`/`result` 通知上层；
   未知 type / 非法 JSON / 非对象忽略（记 WARN/DEBUG）。
 - **prompt 投递**：只投递给 `hello` 过且未关闭的连接，按 `ConnectedAt` 选**最近**的一条；若发送失败再试其他 hello 连接；
@@ -458,7 +458,7 @@ bridge/
 │  └─ TrayIconFactory.cs       运行时绘制托盘/标题栏图标；RenderBitmap 同源导出扩展 PNG
 └─ tests/
 ├─ FushiStudyBridge.Tests/  96 个测试（见 §13）
-├─ FushiStudyBridge.IntegrationTests/ 固定集成测试（6 项：版本比较/边框色/图标/版本提示/保存/门控，见 §13）
+├─ FushiStudyBridge.IntegrationTests/ 固定集成测试（7 项：版本比较/边框色/横幅边界像素/图标/版本提示/保存/门控，见 §13）
    ├─ FakeFushiCli/            测试用假 CLI（scenario 由环境变量切换）
    ├─ smoke.ps1                发布产物端到端冒烟
    ├─ test-results.txt         最终测试输出
@@ -469,7 +469,7 @@ bridge/
    ├─ HotkeyInputProbe/        Win32 按键消息驱动的录制链路探针
    ├─ TraySettingsProbe/       弹窗设置窗口探针与 tray-settings-preview.png
    ├─ TrayIconExportProbe/     用托盘同款绘制代码导出扩展 assets/icons/*.png
-   ├─ integration-evidence.txt 0.4.3–0.4.4 固定集成测试输出、边框实测与 CI 运行记录
+   ├─ integration-evidence.txt 0.4.3–0.4.5 固定集成测试输出、外框与横幅暗边实测与 CI 运行记录
    ├─ tray-settings-evidence.txt 0.4.1 实测（0.4.2 沿用）弹窗设置真实保存/分类门控/三轮往返记录
    ├─ dialog-ui-evidence.txt   0.4.1 实测（0.4.2 沿用）二级对话框探针/高 DPI/DWM 边框验证记录
    └─ icon-evidence.txt        0.4.2 扩展与托盘图标统一的导出尺寸/哈希/截图验证记录
@@ -503,16 +503,16 @@ node scripts\version.mjs check
 ```
 
 测试运行器是自包含 Console 程序（无 xUnit/NUnit 依赖），任一失败返回非零退出码。
-`tests/test-results.txt` 保存了 0.4.4 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
+`tests/test-results.txt` 保存了 0.4.5 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
 固定集成测试由 `tests/FushiStudyBridge.IntegrationTests` 运行，需已发布 exe 与已构建的 `FakeFushiCli`；CI 在 publish 之后执行。
 
 ### 13.2 最终结果（2026-12-21）
 
 - `dotnet build FushiStudyBridge.sln -c Release`：**0 warning / 0 error**。
-- 0.4.4 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
+- 0.4.5 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
 - LIVE 实况测试需 Fushi 正在运行并打开带字幕的视频；本次发布前环境未在播放视频，因此这两项跳过。v0.1.0 的实机 LIVE 结果仍为 2/2（只读读取与上下文逻辑未变）。
 - 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；脚本需要 Fushi 正在播放带字幕的视频。
-- 0.4.4 固定集成测试：**6 passed / 0 failed**（约 12 秒）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **26/26**；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
+- 0.4.5 固定集成测试：**7 passed / 0 failed**（约 12.8 秒）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **26/26**；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
 - 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；弹窗设置保存往返与门控已固化进固定集成测试。
 - CI：`.github/workflows/ci.yml` 在 `windows-latest` 运行 `bridge` 与 `extension` 两个任务；前者执行版本检查、构建、核心测试、publish、固定集成测试与联合端到端，后者执行扩展语法/单元/契约测试、打包、zip 逐文件校验与解压后的完整隔离 Edge 套件。已实测通过：0.4.3 的 run `50729790762`/`50730180407`、0.4.4 的 run `50738206384` 均两任务全绿；记录见 `tests/integration-evidence.txt` E 节与 Actions 页面。
 
@@ -539,8 +539,9 @@ node scripts\version.mjs check
 
 **0.4.1–0.4.2 菜单标签、窗口边框、通知分类与图标统一验证（2026-12-21）：**
 
-- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放渲染 440×488 预览，二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」（无省略号）；截图顶部显示当前构建版本号 v0.4.4。`tray-menu-preview-version-mismatch.png` 另展示失配头部 `已连接扩展 0.4.3 · 请重新加载扩展`。弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。
-- **窗口边框（0.4.4 最终修复）**：0.4.1–0.4.3 的 `DWMWA_COLOR_NONE` 只是不绘制 DWM 边框，留下 1px 透明框区（深色背景透出时仍是黑线），且窗口表面截图不含 DWM 框导致误判。0.4.4 改为把 `DWMWA_BORDER_COLOR` 设为与底色一致的不透明 COLORREF（#F5F6FA → `0x00FAF6F5`）；真实桌面 `CopyFromScreen` 逐像素验证三个对话框（125%）：弹窗设置/自定义提示词/自定义快捷键的左右底边与顶边边框像素均为 `(245,246,250)`，与相邻内容一致；修复前同一位置左框像素为 `(10,10,10)`。原生标题栏、关闭按钮、圆角、阴影保留；集成测试 `chrome-border-color` 拒绝回退到 `DWMWA_COLOR_NONE`。详见 `tests/dialog-ui-evidence.txt` F 节。
+- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放渲染 440×488 预览，二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」（无省略号）；截图顶部显示当前构建版本号 v0.4.5。`tray-menu-preview-version-mismatch.png` 另展示失配头部 `已连接扩展 0.4.4 · 请重新加载扩展`。弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。
+- **窗口外框（0.4.4）**：0.4.1–0.4.3 的 `DWMWA_COLOR_NONE` 只是不绘制 DWM 边框，留下 1px 透明框区（深色背景透出时仍是黑线），且窗口表面截图不含 DWM 框导致误判。0.4.4 改为把 `DWMWA_BORDER_COLOR` 设为与底色一致的不透明 COLORREF（#F5F6FA → `0x00FAF6F5`）；真实桌面 `CopyFromScreen` 逐像素验证三个对话框（125%）：左右底边与顶边外框像素均为 `(245,246,250)`，与相邻内容一致；修复前左外框像素为 `(10,10,10)`。原生标题栏、关闭按钮、圆角、阴影保留；集成测试 `chrome-border-color` 拒绝回退到 `DWMWA_COLOR_NONE`。**注意：这不是用户截图里仍看到的内部黑线，见下一条。**
+- **品牌横幅暗边（0.4.5，用户看到的那条线）**：用户 0.4.4 截图（1166×834，自定义快捷键，125%）逐像素测量：窗口外框已是底色，但客户区首行 y=40 整行 `(122,122,128)`、首列 x=7 在 y=41–162（header 高度）整列 `(119,121,128)`。根因：`DialogHeaderPanel.OnPaintBackground` 用 18° 旋转 `LinearGradientBrush` 填充时 `SmoothingMode=AntiAlias`，GDI+ 把首行/首列画成半透明抗锯齿边，叠在黑色双缓冲底上约 `(125,126,134)`；用真实 `DialogHeaderPanel` 单独 `DrawToBitmap` 即可复现（首行 `(125,126,134)` vs 第二行 `(238,242,255)`）。0.4.5 在渐变填充期间改为 `SmoothingMode.None`，之后恢复 `AntiAlias` 画圆形装饰与底部浅色描边。真实桌面截屏验证三窗口：弹窗设置/自定义提示词/自定义快捷键的 header 首行与第二行、首列与第二列多处采样逐像素相等（238,242,255 起，最小通道和 728/735），不再有长条深色行/列；外框四边仍 `(245,246,250)`。固定集成测试 `header-edge-pixels` 渲染真实 header 防回退。详见 `tests/dialog-ui-evidence.txt` H 节。
 - **提示词窗口**（`PromptDialogProbe`，真实 `PromptEditorDialog`）：1020×760；预览含当前句、模板值含 `{{cue}}`、保存返回 OK；自绘细滚动条可由滚轮驱动（首可见行 0→3），点击轨道跳到末尾（3→7），再拖动滑块回到顶部（7→0）；把模板改为空白点保存时窗口**保持打开**并就地显示错误，点「恢复默认模板」后恢复默认模板与帮助提示。见 `tests/dialog-ui-evidence.txt` A 节。
 - **快捷键窗口**（`HotkeyDialogProbe` + `HotkeyInputProbe`）：录制 `Ctrl+Alt+K` 成功；小贴士卡片完整显示 2 行且状态行可见；同键校验保持打开、状态行底部 519 < 底部按钮区 550；`HotkeyInputProbe` 17/17 与 `--cmdkey` 16/16 通过。见 B/C 节。
 - **弹窗设置窗口**（`TraySettingsProbe`，真实 `TraySettingsDialog`）：以混合值快照构造时六个开关均按快照初始化；默认全开时 96 dpi 客户区 900×669（高度按内容自适应）；关闭总开关后五个分类开关立即禁用但保留勾选值，重新开启总开关后恢复可用；分类开关可独立切换且不影响总开关或其它分类。截图 `tests/TraySettingsProbe/tray-settings-preview.png`；完整探针输出见 `tests/tray-settings-evidence.txt` C 节。
@@ -566,7 +567,15 @@ node scripts\version.mjs check
 - 实测方式：直接启动对话框探针在可见桌面显示并 `CopyFromScreen` 截屏（不是窗口表面截图），125% 下三个窗口逐像素检查：左右底与顶边边框像素 `(245,246,250)` 与内容背景一致；修复前左框 `(10,10,10)` 透明透出深色桌面；修复后弹窗设置仅圆角弧外的 12 个像素露出桌面（正常圆角），提示词/快捷键边框环 0 个深色像素。完整数值见 `tests/integration-evidence.txt` E 节与 `tests/dialog-ui-evidence.txt` F 节。
 - 回归：固定集成测试新增 `chrome-border-color`（6/6 通过），显式断言 `#F5F6FA → 0x00FAF6F5` 且不是 `DWMWA_COLOR_NONE`；扩展无逻辑变化，仅随版本更新为 0.4.4 并重跑全部套件。
 
-**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.4 本次环境无播放视频而跳过）：**
+**0.4.5 品牌横幅渐变暗边修复（真正解决用户截图里的黑线，2026-12-21）：**
+
+- **用户 0.4.4 截图逐像素测量**（1166×834，自定义快捷键，125%）：窗口外框已经是底色；真正黑线在客户区内部——首行 y=40（标题栏正下方）整行 `(122,122,128)`，首列 x=7 在 y=41–162（品牌横幅高度）整列 `(119,121,128)`。即用户最初说的「上面和左边」。
+- **根因**：`DialogUi.DialogHeaderPanel.OnPaintBackground` 用 18° 旋转的 `LinearGradientBrush` 填充整个横幅时开着 `SmoothingMode.AntiAlias`。GDI+ 对旋转渐变矩形的首行/首列做半透明抗锯齿（约 53% 覆盖），叠在 WinForms 黑色双缓冲底上成为约 `(125,126,134)` 的深灰线。用真实 `DialogHeaderPanel` 单独 `DrawToBitmap` 可稳定复现：未修时首行 `(125,126,134)`、第二行 `(238,242,255)`。
+- **修复**：渐变 `FillRectangle` 前临时 `g.SmoothingMode = SmoothingMode.None`，填充后恢复 `AntiAlias` 画圆形装饰与底部浅色描边；其他渐变（按钮 90°）不受影响。
+- **真实桌面验证**（`CopyFromScreen`，125% / dpi=120，直接启动对话框探针）：弹窗设置/自定义提示词/自定义快捷键三个窗口 header 首行与第二行、首列与第二列多处采样逐像素相等（`(238,242,255)` 起；最小通道和 728/735）；整窗不存在长条深色行/列；外框四边仍 `(245,246,250)`（保留 0.4.4 修复）。修复前同位置首行/首列约 `(119–125,121–126,128–134)`。详见 `tests/integration-evidence.txt` B 节与 `tests/dialog-ui-evidence.txt` H 节。
+- **回归**：固定集成测试新增 `header-edge-pixels`（真实 `DialogHeaderPanel` 离屏渲染，断言首行/首列浅色且与相邻行/列同色；7/7 通过）；扩展逻辑无变化，仅版本号同步为 0.4.5 并重跑全部套件。
+
+**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.5 本次环境无播放视频而跳过）：**
 
 - 发现：`registry` → `<Fushi 安装目录>\fushi_cli.exe`（路径已脱敏）；注册表 `InstallLocation` 也命中其安装目录。
 - 真实字幕：`episode.ja.srt`（文件名已脱敏），`format=srt, encoding=utf-8, cues=367`。
@@ -634,7 +643,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 ## 15. 已知限制与注意事项
 
 - **仅 Windows x64**；`publish` 为 win-x64 自包含。使用 WinForms 与 Win32 `RegisterHotKey`（不跨平台）。
-- **二级对话框外观**：固定浅色主题（不跟随系统深色模式/不提供主题切换），沿用原生标题栏；Windows 11 上 DWM 的 1px 边框色设为与对话框底色一致（0.4.4；不要使用会留下透明缝的 `DWMWA_COLOR_NONE`），旧版 Windows 保留系统默认边框。高 DPI 通过 WinForms `AutoScaleMode.Dpi` + 自绘按 `DeviceDpi` 缩放，已在 125%（dpi=120）下逐张检查；超宽/超低分辨率或 150% 以上缩放未做实机自动化验证。提示词窗口可调整大小但有最小尺寸，快捷键固定；弹窗设置高度按内容自适应并限制在工作区内；表单内容超出窗口高度时不提供整表滚动。
+- **二级对话框外观**：固定浅色主题（不跟随系统深色模式/不提供主题切换），沿用原生标题栏；Windows 11 上 DWM 的 1px 外框色设为与对话框底色一致（0.4.4；不要使用会留下透明缝的 `DWMWA_COLOR_NONE`），旧版 Windows 保留系统默认边框；品牌横幅渐变填充关闭抗锯齿（0.4.5），避免旋转 `LinearGradientBrush` 在首行/首列留下深色暗边。高 DPI 通过 WinForms `AutoScaleMode.Dpi` + 自绘按 `DeviceDpi` 缩放，已在 125%（dpi=120）下逐张检查；超宽/超低分辨率或 150% 以上缩放未做实机自动化验证。提示词窗口可调整大小但有最小尺寸，快捷键固定；弹窗设置高度按内容自适应并限制在工作区内；表单内容超出窗口高度时不提供整表滚动。
 - **弹窗设置**：托盘菜单「弹窗设置」含「右下角弹窗通知」总开关 + 「发送结果」「操作成功提示」「提醒与警告」「失败与错误」「启动提示」五个分类开关；通知分类之外没有更细的逐事件开关（例如“已发送”和“已排队”共用「发送结果」）。启动时若同时有多条启动检查，仍汇总为一条启动气泡，其分类取其中最高严重级别对应的分类。提示词与快捷键各有对话框；其余设置改 `settings.json` 后点“重新加载设置”。没有安装器/自动更新/自动开机。
 - **热键可能被占用**（1409 等）：该热键不可用，但另一个热键/托盘菜单仍可用，并会气泡+日志说明；没有自动换键。
 - **托盘通知**依赖 Windows 通知区域；专注助手/通知设置可能把它收进通知中心或不弹；关键错误同时写日志。可在弹窗设置关闭总开关或按分类关闭；关闭后只跳过气泡，实际发送/复制、日志、托盘状态与扩展最近错误仍在。
@@ -678,10 +687,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 - [x] 弹窗设置（0.4.1）：托盘菜单「弹窗设置」打开对话框，总开关 + 五个通知分类（发送结果/操作成功提示/提醒与警告/失败与错误/启动提示）独立门控；保存写回 `settings.json` 并立即生效；总开关关闭时分类控件禁用并保留值；关闭时只跳过对应气泡，实际发送/复制、日志、托盘状态与扩展错误仍保留；六开关缺省 true、旧文件补全、非法值回退、Clone/往返、门控谓词、探针、三轮真实保存与真实 exe 分类跳过日志均有测试；扩展不参与。
 - [x] Orchestrator：非阻塞；读→清洗→上下文→prompt→已 hello 发送，否则 STA 剪贴板+气泡“已复制，可手动粘贴”；错误气泡不弹模态；result `ok=false` 显示 detail；400ms 去抖；日志不写字幕正文。
 - [x] 托盘：运行时绘制图标；自绘圆角右键菜单（顶部连接状态头/版本、图标、热键徽标、↑↓/Enter/Esc 与点击外部关闭、「自定义提示词」「自定义快捷键」）；tooltip 连接状态；单实例 Mutex（冒烟第 9 步实测）；日志本地滚动。
-- [x] 二级对话框统一界面（0.4.0 引入，0.4.1 细化，0.4.4 修正边框色）：`DialogUi.cs` 品牌横幅/圆角卡片/按钮/输入外壳/药丸开关/细滚动条/DWM 边框色与底色一致；提示词窗口（实时预览、滚轮/轨道/拖动滚动、空模板就地校验、恢复默认）、快捷键窗口（录制卡片、小贴士、独立状态行、同键校验不遮挡底栏）、弹窗设置窗口（总开关 + 五个分类开关 + 实时状态 + 两列说明网格 + 自适应高度）；真实探针、三轮真实保存、分类门控日志、真实桌面截屏边框逐像素检查与 125% 高 DPI 逐张检查通过。
+- [x] 二级对话框统一界面（0.4.0 引入，0.4.1 细化，0.4.4 修正外框色，0.4.5 修正横幅渐变暗边）：`DialogUi.cs` 品牌横幅/圆角卡片/按钮/输入外壳/药丸开关/细滚动条/DWM 外框色与底色一致/渐变填充首行首列无暗边；提示词窗口（实时预览、滚轮/轨道/拖动滚动、空模板就地校验、恢复默认）、快捷键窗口（录制卡片、小贴士、独立状态行、同键校验不遮挡底栏）、弹窗设置窗口（总开关 + 五个分类开关 + 实时状态 + 两列说明网格 + 自适应高度）；真实探针、三轮真实保存、分类门控日志、真实桌面截屏外框与横幅边界逐像素检查、125% 高 DPI 逐张检查通过。
 - [x] 图标统一（0.4.2）：`TrayIconFactory.RenderBitmap` 同一套参数绘制托盘/扩展 F 徽标；`TrayIconExportProbe` 导出扩展 16/32/48/128/1024 PNG；manifest、弹窗、设置页与 `brand-icon`/`hero-icon` 圆形样式更新；旧图标生成脚本移除；导出尺寸/哈希/像素检查、扩展 85/85 + 26/26 + 打包 46 条目与 `--fast` 25/25 通过。
 - [x] 版本不一致提示（0.4.3）：`BridgeVersion.Compare` + `HelloedClientVersions` 助手侧状态行/tooltip/WARN 一次/提醒气泡（受「提醒与警告」分类控制）；`status.js` 版本比较与提示文案、弹窗/设置页黄条、较旧时「重新加载扩展」按钮、较新时提示升级助手、对齐后隐藏；`version-mismatch-ui` + T21 覆盖旧/同/新/重连；旧版扩展无 UI 时助手侧仍提示。
 - [x] 固定集成测试 + CI + 版本检查（0.4.3）：`FushiStudyBridge.IntegrationTests` 5 项（版本比较、图标逐像素同源、版本提示 UI、三轮真实保存、真实 exe 分类门控）；`.github/workflows/ci.yml` `bridge`/`extension` 双任务；`scripts/version.mjs check/set`；真实桌面与 125% 探针截图、扩展 85/85 + 26/26 + 打包 46 条目/解压 `--fast` 25/25、联合端到端 13/13 通过。
 - [x] 窗口边框真正修复（0.4.4）：放弃会留下透明 1px 缝的 `DWMWA_COLOR_NONE`，改为与底色一致的不透明 DWM 边框色（`ToColorRef` → `0x00FAF6F5`）；真实桌面截屏逐像素验证三个二级窗口（修复前左框 (10,10,10) → 修复后 (245,246,250)）；集成测试 `chrome-border-color` 防回退。
-- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.4 非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 6/6；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
+- [x] 品牌横幅黑线真正修复（0.4.5）：用户 0.4.4 截图定位到窗口内部 header 首行/首列（y=40 行 (122,122,128)、x=7 列 (119,121,128)）；根因是旋转渐变在 AntiAlias 下的半透明首行/首列叠黑色双缓冲底；改为渐变填充时 `SmoothingMode.None`；真实桌面截屏验证三个窗口 header 首行/首列与次行/次列逐像素相等；集成测试 `header-edge-pixels` 防回退。
+- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.5 非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 7/7；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
 - [x] 只读 Fushi，未启动额外 Fushi，未改 Fushi 数据；未写注册表 Run/开机启动。

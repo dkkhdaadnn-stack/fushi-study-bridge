@@ -158,15 +158,20 @@ fushi_cli.exe video player --json --no-launch
 - 三个窗口使用原生标题栏（统一应用图标）并设置 `AutoScaleDimensions = 96x96` +
   `AutoScaleMode.Dpi`；自绘圆角、描边、开关与滚动条按 `DeviceDpi` 缩放。已用
   PerMonitorV2 / 125% 逐张检查三窗口布局；未实现深色主题或主题切换。
-- 窗口细边框（0.4.4 最终修复）：0.4.1–0.4.3 用 `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`
-  只是让 DWM 不再绘制 1px 边框，该 1px 边框区域变成透明；深色桌面/窗口在后面透出来时仍像一条
-  黑线。窗口表面截图（CUA/PrintWindow/DrawToBitmap）不含 DWM frame，因此之前误判已修好。
+- 窗口外框细边（0.4.4 修复）：0.4.1–0.4.3 用 `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`
+  只是让 DWM 不再绘制 1px 边框，该 1px 边框区域变成透明；桌面/后方窗口的颜色会从外圈透出。
   0.4.4 起 `DialogUi.ApplyWindowChrome` 在 HandleCreated/Shown 时把 `DWMWA_BORDER_COLOR` 设为
   与对话框底色一致的不透明 COLORREF（`DialogUi.ToColorRef(form.BackColor)`：#F5F6FA →
-  `0x00FAF6F5`），1px 边框与内容背景融为一体；`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`
-  保留圆角，原生标题栏/按钮/DWM 阴影不变。旧版 Windows 忽略该属性，保持默认边框。已在真实桌面
-  合成画面上用 `CopyFromScreen` 逐像素验证三个窗口；固定集成测试 `chrome-border-color` 拒绝
-  回退到 `DWMWA_COLOR_NONE`。
+  `0x00FAF6F5`），外圈 1px 与内容背景融为一体；`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`
+  保留圆角，原生标题栏/按钮/DWM 阴影不变。旧版 Windows 忽略该属性，保持默认边框。
+- 品牌横幅暗边（0.4.5 修复，才是用户看到的「上面和左边的黑线」）：`DialogHeaderPanel.OnPaintBackground`
+  以 18° 旋转的 `LinearGradientBrush` 填充 header 时原先处于 `SmoothingMode.AntiAlias`。GDI+ 会把
+  旋转渐变矩形的**首行与首列**画成半透明抗锯齿边（约 53% 覆盖），叠在 WinForms 黑色双缓冲底上成为
+  约 `(125,126,134)` 的深灰线：首行即标题栏正下方的横线，首列是 header 高度的左侧竖线。0.4.5 在
+  `FillRectangle` 渐变时临时使用 `SmoothingMode.None`，填充后再恢复 `AntiAlias` 画圆形装饰与底部
+  描边。真实桌面 `CopyFromScreen` 在 125% 下验证三个窗口 header 首行/首列与相邻行/列逐像素相等
+  （最小通道和 728/735），外框四边仍为底色 `(245,246,250)`。固定集成测试 `header-edge-pixels`
+  渲染真实 `DialogHeaderPanel` 防回退；`chrome-border-color` 防外框回退。
 - 弹窗设置窗口用两列网格放五个分类开关，总开关关闭时分类开关 `Enabled=false` 但保留
   `.Checked`；`OnShown` 后按实际内容高度收缩窗口并把高度限制在工作区内，避免高 DPI
   固定高度留下大片空白。
@@ -225,7 +230,8 @@ Edge 加载的是安装目录/解压目录里的扩展副本；替换安装目�
 - **固定集成测试**：`bridge/tests/FushiStudyBridge.IntegrationTests`（WinForms + 真实
   `TrayApplicationContext`/WebSocket + 发布 exe/`FakeFushiCli`/`WM_HOTKEY`）：
   `version-compare` 版本比较；`chrome-border-color` 验证 DWM 边框色为 #F5F6FA 的 COLORREF
-  而不是 `DWMWA_COLOR_NONE`；`icon-assets` 检查 `extension/assets/icons` 与
+  而不是 `DWMWA_COLOR_NONE`；`header-edge-pixels` 渲染真实 `DialogHeaderPanel`，断言渐变首行/首列
+  不暗且与第二行/列同色（防 0.4.4 及以前的抗锯齿暗线回归）；`icon-assets` 检查 `extension/assets/icons` 与
   `TrayIconFactory.RenderBitmap` 逐像素一致；`version-mismatch-ui` 验证旧/同/新三种版本下的
   托盘状态行、tooltip、WARN 只提示一次；`popup-settings-save` 三轮真实保存与主/分类控件联动；
   `category-gates` 在发布 exe 上用 `WM_HOTKEY` 验证关闭发送结果/警告/错误/总开关时的跳过日志与

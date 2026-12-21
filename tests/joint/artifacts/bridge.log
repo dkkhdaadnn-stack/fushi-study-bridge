@@ -1,32 +1,32 @@
-2026-12-21 13:46:45.904 [INFO] ===== 启动 Fushi Study Bridge 0.4.4（dataDir=C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-e67e2e6c\bridge-data）=====
-2026-12-21 13:46:45.929 [WARN] Application.EnableVisualStyles 失败（忽略并继续）：UnauthorizedAccessException: Access to the path '<USER>\AppData\Local\Temp\hwwnvynb.lfd' is denied.
-2026-12-21 13:46:45.996 [INFO] 已加载设置 C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-e67e2e6c\bridge-data\settings.json（port=52576, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
-2026-12-21 13:46:46.074 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F11（hotkey（带上下文））。
-2026-12-21 13:46:46.074 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F12（hotkeyCurrent（仅当前句））。
-2026-12-21 13:46:46.085 [INFO] WebSocket 服务已监听 ws://127.0.0.1:52576/ws（仅回环，token 已启用）。
-2026-12-21 13:46:46.899 [INFO] WebSocket 握手成功：连接 #1（来自 127.0.0.1:60247）。等待扩展 hello。
-2026-12-21 13:46:46.919 [INFO] 扩展 hello（连接 #1，version=0.4.4）
-2026-12-21 13:46:46.919 [INFO] 扩展已连接（连接 #1，version=0.4.4），当前已就绪客户端 1 个。
-2026-12-21 13:46:46.923 [INFO] 入站消息：hello（连接 #1, version=0.4.4）。
-2026-12-21 13:46:46.953 [DEBUG] 扩展连接 #1 收到 close 帧，已回应并关闭。
-2026-12-21 13:46:46.954 [INFO] WebSocket 握手成功：连接 #2（来自 127.0.0.1:58233）。等待扩展 hello。
-2026-12-21 13:46:46.954 [INFO] 扩展 hello（连接 #2，version=0.4.4）
-2026-12-21 13:46:46.954 [INFO] 扩展已连接（连接 #2，version=0.4.4），当前已就绪客户端 1 个。
-2026-12-21 13:46:46.954 [INFO] 入站消息：hello（连接 #2, version=0.4.4）。
-2026-12-21 13:46:46.955 [INFO] 扩展连接 #1 已断开；当前已就绪客户端 1 个。
-2026-12-21 13:46:47.663 [INFO] 收到触发：mode=context（带上下文）。
-2026-12-21 13:46:47.683 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
-2026-12-21 13:46:47.798 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
-2026-12-21 13:46:47.829 [INFO] 已读取字幕文件 fixture.srt：3 条（format=srt, encoding=utf-8）
-2026-12-21 13:46:47.832 [INFO] 上下文选择：第 2 条，match=time，前 1 条、后 1 条。
-2026-12-21 13:46:47.852 [INFO] prompt 已发送到扩展：id=858094f8-b4e8-4713-aaaf-27065e4b8be4, mode=context, 连接 #2, textChars=346
-2026-12-21 13:46:47.852 [INFO] prompt 已交给扩展：id=858094f8-b4e8-4713-aaaf-27065e4b8be4, mode=context, textChars=346, contextCues=2, truncated=False。
-2026-12-21 13:46:47.853 [INFO] 入站消息：ack（id=858094f8-b4e8-4713-aaaf-27065e4b8be4, kind=accepted）。
-2026-12-21 13:46:49.111 [INFO] 入站消息：result（id=858094f8-b4e8-4713-aaaf-27065e4b8be4, ok=True, state=sent）。
-2026-12-21 13:46:51.211 [INFO] 收到触发：mode=current（仅当前句）。
-2026-12-21 13:46:51.219 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
-2026-12-21 13:46:51.304 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
-2026-12-21 13:46:51.305 [INFO] prompt 已发送到扩展：id=4525775f-f031-4db9-a564-5e96136816a8, mode=current, 连接 #2, textChars=320
-2026-12-21 13:46:51.305 [INFO] prompt 已交给扩展：id=4525775f-f031-4db9-a564-5e96136816a8, mode=current, textChars=320, contextCues=0, truncated=False。
-2026-12-21 13:46:51.306 [INFO] 入站消息：ack（id=4525775f-f031-4db9-a564-5e96136816a8, kind=accepted）。
-2026-12-21 13:46:51.399 [INFO] 入站消息：result（id=4525775f-f031-4db9-a564-5e96136816a8, ok=True, state=sent）。
+2026-12-21 14:33:11.358 [INFO] ===== 启动 Fushi Study Bridge 0.4.5（dataDir=C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-72b6fc6a\bridge-data）=====
+2026-12-21 14:33:11.383 [WARN] Application.EnableVisualStyles 失败（忽略并继续）：UnauthorizedAccessException: Access to the path '<USER>\AppData\Local\Temp\4hp4wvnj.hf4' is denied.
+2026-12-21 14:33:11.449 [INFO] 已加载设置 C:\path\to\fushi-study-bridge\tests\joint\.tmp\run-72b6fc6a\bridge-data\settings.json（port=61634, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
+2026-12-21 14:33:11.532 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F11（hotkey（带上下文））。
+2026-12-21 14:33:11.532 [INFO] 已注册全局热键：Ctrl+Alt+Shift+F12（hotkeyCurrent（仅当前句））。
+2026-12-21 14:33:11.544 [INFO] WebSocket 服务已监听 ws://127.0.0.1:61634/ws（仅回环，token 已启用）。
+2026-12-21 14:33:12.488 [INFO] WebSocket 握手成功：连接 #1（来自 127.0.0.1:64764）。等待扩展 hello。
+2026-12-21 14:33:12.514 [INFO] 扩展 hello（连接 #1，version=0.4.5）
+2026-12-21 14:33:12.515 [INFO] 扩展已连接（连接 #1，version=0.4.5），当前已就绪客户端 1 个。
+2026-12-21 14:33:12.519 [INFO] 入站消息：hello（连接 #1, version=0.4.5）。
+2026-12-21 14:33:12.529 [DEBUG] 扩展连接 #1 收到 close 帧，已回应并关闭。
+2026-12-21 14:33:12.529 [INFO] WebSocket 握手成功：连接 #2（来自 127.0.0.1:62024）。等待扩展 hello。
+2026-12-21 14:33:12.530 [INFO] 扩展 hello（连接 #2，version=0.4.5）
+2026-12-21 14:33:12.530 [INFO] 扩展已连接（连接 #2，version=0.4.5），当前已就绪客户端 1 个。
+2026-12-21 14:33:12.530 [INFO] 入站消息：hello（连接 #2, version=0.4.5）。
+2026-12-21 14:33:12.530 [INFO] 扩展连接 #1 已断开；当前已就绪客户端 1 个。
+2026-12-21 14:33:13.303 [INFO] 收到触发：mode=context（带上下文）。
+2026-12-21 14:33:13.325 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
+2026-12-21 14:33:13.457 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
+2026-12-21 14:33:13.489 [INFO] 已读取字幕文件 fixture.srt：3 条（format=srt, encoding=utf-8）
+2026-12-21 14:33:13.491 [INFO] 上下文选择：第 2 条，match=time，前 1 条、后 1 条。
+2026-12-21 14:33:13.507 [INFO] prompt 已发送到扩展：id=0126a0f0-c42d-4337-af55-04beb791b750, mode=context, 连接 #2, textChars=346
+2026-12-21 14:33:13.508 [INFO] prompt 已交给扩展：id=0126a0f0-c42d-4337-af55-04beb791b750, mode=context, textChars=346, contextCues=2, truncated=False。
+2026-12-21 14:33:13.508 [INFO] 入站消息：ack（id=0126a0f0-c42d-4337-af55-04beb791b750, kind=accepted）。
+2026-12-21 14:33:15.124 [INFO] 入站消息：result（id=0126a0f0-c42d-4337-af55-04beb791b750, ok=True, state=sent）。
+2026-12-21 14:33:17.022 [INFO] 收到触发：mode=current（仅当前句）。
+2026-12-21 14:33:17.030 [INFO] 已找到 fushi_cli.exe（来源：fushiCliPath）：C:\path\to\fushi-study-bridge\bridge\tests\FakeFushiCli\bin\Release\net6.0\FakeFushiCli.exe
+2026-12-21 14:33:17.122 [INFO] Fushi 状态读取成功：positionMs=42000, durationMs=1440000, playing=True, cueChars=12, hasSubtitleFile=True
+2026-12-21 14:33:17.123 [INFO] prompt 已发送到扩展：id=97ed1864-326c-4320-a5e2-4c566c8cb11d, mode=current, 连接 #2, textChars=320
+2026-12-21 14:33:17.123 [INFO] prompt 已交给扩展：id=97ed1864-326c-4320-a5e2-4c566c8cb11d, mode=current, textChars=320, contextCues=0, truncated=False。
+2026-12-21 14:33:17.123 [INFO] 入站消息：ack（id=97ed1864-326c-4320-a5e2-4c566c8cb11d, kind=accepted）。
+2026-12-21 14:33:17.218 [INFO] 入站消息：result（id=97ed1864-326c-4320-a5e2-4c566c8cb11d, ok=True, state=sent）。

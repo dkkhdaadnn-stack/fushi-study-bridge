@@ -59,6 +59,7 @@ internal static class Program
         {
             ("version-compare", TestVersionCompare),
             ("chrome-border-color", TestChromeBorderColor),
+            ("header-edge-pixels", TestHeaderEdgePixels),
             ("icon-assets", TestIconAssets),
             ("version-mismatch-ui", TestVersionMismatchUi),
             ("popup-settings-save", TestPopupSettingsSave),
@@ -145,6 +146,64 @@ internal static class Program
         var transparentFallback = (int)toColorRef.Invoke(null, new object[] { Color.Transparent })!;
         Check(transparentFallback == expected, "transparent color must fall back to DialogPalette.Background");
         Console.WriteLine($"  chrome-border: DialogPalette.Background #{background.R:X2}{background.G:X2}{background.B:X2} -> COLORREF 0x{actual:X8} (opaque, not DWMWA_COLOR_NONE)");
+    }
+
+    /* ================================================================== */
+    /* 1c. Header gradient must not leave dark 1px top/left seam           */
+    /* ================================================================== */
+
+    private static void TestHeaderEdgePixels()
+    {
+        // 回归：DialogHeaderPanel 用旋转角度的 LinearGradientBrush 在 AntiAlias 下填充时，
+        // 首行/首列曾变成半透明抗锯齿边叠在黑色缓冲上（~125,126,134），正是用户看到的
+        // 「标题栏下面横线 + 标题区左侧竖线」。渐变填充改为 SmoothingMode.None 后，首行/首列
+        // 必须与相邻行/列同色且为浅色。用与真实对话框相同的 DialogHeaderPanel，离屏宿主即可稳定复现。
+        var headerType = AppAssembly.GetType("FushiStudyBridge.App.DialogHeaderPanel", true)!;
+        using var host = new Form
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-32000, -32000),
+            ShowInTaskbar = false,
+            FormBorderStyle = FormBorderStyle.None,
+            ClientSize = new Size(800, 160),
+            BackColor = Color.FromArgb(245, 246, 250),
+        };
+        var header = (Control)Activator.CreateInstance(headerType, nonPublic: true)!;
+        header.Dock = DockStyle.Top;
+        host.Controls.Add(header);
+        host.Show();
+        Application.DoEvents();
+
+        var w = header.Width;
+        var h = header.Height;
+        Check(w >= 300 && h >= 30, $"unexpected header size {w}x{h}");
+        using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        header.DrawToBitmap(bmp, new Rectangle(0, 0, w, h));
+
+        static bool IsLight(Color c) => c.R >= 218 && c.G >= 224 && c.B >= 238;
+        static bool Near(Color a, Color b) =>
+            Math.Abs(a.R - b.R) <= 14 && Math.Abs(a.G - b.G) <= 14 && Math.Abs(a.B - b.B) <= 14;
+
+        foreach (var x in new[] { 8, w / 4, w / 2, 3 * w / 4, w - 12 })
+        {
+            var top = bmp.GetPixel(x, 0);
+            var next = bmp.GetPixel(x, 1);
+            Check(IsLight(top), $"dark pixel on header top edge x={x}: {top}");
+            Check(Near(top, next), $"header top edge differs from row 1 at x={x}: {top} vs {next}");
+        }
+
+        foreach (var y in new[] { 8, h / 4, h / 2, 3 * h / 4, h - 3 })
+        {
+            var left = bmp.GetPixel(0, y);
+            var next = bmp.GetPixel(1, y);
+            Check(IsLight(left), $"dark pixel on header left edge y={y}: {left}");
+            Check(Near(left, next), $"header left edge differs from column 1 at y={y}: {left} vs {next}");
+        }
+
+        var edge = bmp.GetPixel(8, 0);
+        var inner = bmp.GetPixel(8, 1);
+        Console.WriteLine($"  header-edge: {w}x{h} top-left={bmp.GetPixel(0, 0)} row0@x8={edge} row1@x8={inner} (no dark top/left gradient seam)");
+        host.Close();
     }
 
     /* ================================================================== */
