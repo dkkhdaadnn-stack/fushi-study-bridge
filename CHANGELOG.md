@@ -2,6 +2,49 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.4.1] - 2026-12-21
+
+### 菜单文案与窗口边框
+
+- **「托盘设置」重命名为「弹窗设置」**：托盘菜单、对话框标题/横幅、无障碍名称、保存/取消/失败日志与文档统一改名。
+- **去掉三个二级入口的省略号**：托盘菜单固定为 **自定义提示词 / 自定义快捷键 / 弹窗设置**；提示词窗口内的「恢复默认模板」「保存」等按钮文案不变。
+- **去掉二级窗口顶部与左侧的细黑线**：0.4.0 的窗口仍带 Windows 11 DWM 的 1px 边框。新增 `DialogUi.ApplyWindowChrome`，对三个窗口设置 `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND` 与 `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`；原生标题栏、关闭按钮、圆角与窗口阴影保留。旧版 Windows 忽略该属性，保留默认边框。已用 125% 真实桌面窗口截图核对。
+
+### 「弹窗设置」新增通知分类开关
+
+总开关仍为「右下角弹窗通知」（`showBalloonNotifications`）；下面新增五个默认开启的分类开关，用两列卡片网格展示，总开关关闭时分类开关即时禁用但保留勾选值：
+
+| 界面分类 | `settings.json` 字段（默认 `true`） | 控制哪些气泡 |
+|---|---|---|
+| 发送结果 | `showBalloonSendStatus` | 已发送到 DeepSeek、DeepSeek 正忙已排队、扩展已处理、未连接时提示词已复制 |
+| 操作成功提示 | `showBalloonActions` | 提示词 / 快捷键 / 弹窗设置已保存、配对地址已复制、设置已重新加载 |
+| 提醒与警告 | `showBalloonWarnings` | 当前没有字幕、Fushi 未运行或未就绪、读取超时、快捷键部分未生效、服务未启动、启动/重载提醒 |
+| 失败与错误 | `showBalloonErrors` | 发送失败、剪贴板 / 读取 / 保存失败、服务启动失败、意外错误、启动/重载错误 |
+| 启动提示 | `showBalloonStartup` | 首次启动的配对与使用引导（启动检查的警告、错误分别归入上面两类） |
+
+- 核心新增 `BridgeBalloonCategory`，`IBridgeUi.ShowBalloon` 与 `WinFormsUiBridge` 按“总开关 + 分类开关”门控；所有 Orchestrator 与托盘操作气泡都有明确分类。只有气泡被跳过，实际发送/复制、保存、日志、托盘状态、扩展 popup 与「最近错误」不受影响。
+- 跳过日志：总开关关闭写 `右下角弹窗通知已关闭，跳过气泡通知。`；分类关闭写 `弹窗设置中「<分类名>」已关闭，跳过气泡通知。`。
+- `settings.json` 新增五个布尔字段；旧配置缺少字段时全部按 `true` 补全，非法值逐字段回退 `true` 并警告；保存成功日志记录六个开关及 `changed`。
+- 弹窗设置窗口高度改为按实际内容自适应并限制在工作区内，避免高 DPI 下留出大片空白。
+- 浏览器扩展不变：0.4.1 仅随包更新版本号与打包截图，仍没有通知开关或 `set-notifications` 协议。
+
+### 升级说明
+
+- 推荐下载 v0.4.1 完整包；或退出托盘助手 → 替换 exe → 启动。从 0.4.0 升级只需替换 exe（扩展仅版本号变化，可顺手重载）；从 0.4.0 及更早版本升级时，`settings.json` 中原有的通知开关与其它设置全部保留，新增分类字段默认全部开启，之后可在「弹窗设置」里逐类关闭。
+- 右键托盘图标 →「弹窗设置」→ 开关总开关与五个分类 →「保存」。
+
+### 测试与验证
+
+- 托盘助手：**96 项**中 94 passed + 2 skipped（LIVE 只读测试需要 Fushi 正在播放视频；本次环境未播放），0 failed；构建 0 warning / 0 error。
+- 设置测试扩展覆盖六个布尔值默认值、旧文件补全、Clone/往返、非法值逐项回退与 `IsBalloonCategoryEnabled` 总开关/分类门控；Orchestrator 测试断言 SendStatus / Warning / Error 分类归属。
+- `TraySettingsProbe`：混合快照初始化、默认全开 900×669（96 dpi）、总开关关闭 → 五个分类禁用且保留值 → 重新开启恢复、分类独立切换全部通过；截图 `bridge/tests/TraySettingsProbe/tray-settings-preview.png`。
+- 真实保存集成（`bridge/tests/tray-settings-evidence.txt` A）：三轮 `TrayApplicationContext.ShowTraySettings` + 真实保存按钮 + 重建对话框，验证关闭分类、关闭总开关、重新开启并恢复分类的 `settings.json` 落盘与日志行。
+- 真实 exe 门控（同文件 B）：关闭「发送结果」时提示词仍复制到剪贴板并记录 `弹窗设置中「发送结果」已关闭，跳过气泡通知。`；关闭「提醒与警告」/「失败与错误」/「总开关」也分别输出对应跳过日志且实际行为正常。
+- 菜单/边框/高 DPI：`TrayMenuProbe` 重渲染 440×488 三图（v0.4.1，入口无省略号）；真实桌面窗口（computer-use，125%，1127×754）确认四边无 1px 深色边框；PerMonitorV2/125% 下三窗口尺寸 1293×997、1168×837、1143×762，逐张检查无裁切（`bridge/tests/dialog-ui-evidence.txt`）。提示词/快捷键窗口探针（滚动、空模板校验、同键校验、`HotkeyInputProbe` 17/17 + `--cmdkey` 16/16）继续通过。
+- 扩展：**83 / 83** 单元/契约/静态测试；隔离 Edge 浏览器 **25 / 25**；打包后的 v0.4.1 zip（45 个条目，解压逐文件一致）以 `--fast` 运行 **24 / 24** 通过。
+- 联合端到端：**13 / 13** 通过（真实 0.4.1 exe + 0.4.1 扩展 + 本地 mock DeepSeek）。
+- 发布物：exe `137,084,023` 字节，SHA-256 `be0588550d52b578bd9d4e5cbf0259e9fdb8f1ec0de51a501a024a7f6220fb03`；扩展 zip `635,140` 字节，SHA-256 `f5ffb58134cdb623c4da732e54133f4f02ae53a56bdfedad0ac920fe0441508a`；完整包与校验和见 Release 附件。
+
 ## [0.4.0] - 2026-12-21
 
 ### 界面更新：三个二级对话框统一视觉
@@ -120,7 +163,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.1
 [0.4.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.2.0

@@ -70,7 +70,7 @@ internal static class TestPaths
     }
 }
 
-internal sealed record BalloonRecord(string Title, string Message, BridgeBalloonKind Kind);
+internal sealed record BalloonRecord(string Title, string Message, BridgeBalloonKind Kind, BridgeBalloonCategory Category);
 
 internal sealed class FakeUi : IBridgeUi
 {
@@ -102,11 +102,15 @@ internal sealed class FakeUi : IBridgeUi
         }
     }
 
-    public void ShowBalloon(string title, string message, BridgeBalloonKind kind = BridgeBalloonKind.Info)
+    public void ShowBalloon(
+        string title,
+        string message,
+        BridgeBalloonKind kind = BridgeBalloonKind.Info,
+        BridgeBalloonCategory category = BridgeBalloonCategory.Action)
     {
         lock (_gate)
         {
-            _balloons.Add(new BalloonRecord(title, message, kind));
+            _balloons.Add(new BalloonRecord(title, message, kind, category));
         }
     }
 

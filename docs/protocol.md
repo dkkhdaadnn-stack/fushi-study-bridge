@@ -1,6 +1,6 @@
 # Fushi Study Bridge — 本地通信协议
 
-版本：0.4.0  
+版本：0.4.1  
 传输：WebSocket（仅监听 `127.0.0.1`，不监听对外网卡）
 
 ## 端点
@@ -27,7 +27,7 @@ ws://127.0.0.1:47831/ws?token=<token>
 WebSocket 握手通过后立即发送：
 
 ```json
-{"type":"ready","server":"FushiStudyBridge","version":"0.4.0"}
+{"type":"ready","server":"FushiStudyBridge","version":"0.4.1"}
 ```
 
 #### `prompt`
@@ -68,7 +68,7 @@ WebSocket 握手通过后立即发送：
 连接打开后立即发送：
 
 ```json
-{"type":"hello","version":"0.4.0"}
+{"type":"hello","version":"0.4.1"}
 ```
 
 #### `ping`
@@ -111,7 +111,7 @@ DeepSeek 标签页中的 content script 已接收该任务：
 6. 不使用 Cookie、密码、token 读取 API；只用页面自身已经登录的会话。
 7. 连接状态用 `chrome.action.setBadgeText` 表示（如 `ON` / `!`），并在 popup 展示。
 8. 如果页面要求登录/验证码：返回 `error`，文案提示用户手动完成。
-9. 扩展设置只负责配对地址与「发送时切换到 DeepSeek 标签页」选项；右下角弹窗通知由托盘助手的「托盘设置…」管理，不通过 WebSocket 同步，也不保存在扩展存储里。
+9. 扩展设置只负责配对地址与「发送时切换到 DeepSeek 标签页」选项；右下角弹窗通知由托盘助手的「弹窗设置」管理，不通过 WebSocket 同步，也不保存在扩展存储里。
 
 ## 助手配置
 
@@ -129,6 +129,11 @@ DeepSeek 标签页中的 content script 已接收该任务：
   "contextAfter": 1,
   "focusDeepSeek": false,
   "showBalloonNotifications": true,
+  "showBalloonSendStatus": true,
+  "showBalloonActions": true,
+  "showBalloonWarnings": true,
+  "showBalloonErrors": true,
+  "showBalloonStartup": true,
   "promptTemplate": "……"
 }
 ```
@@ -138,6 +143,20 @@ DeepSeek 标签页中的 content script 已接收该任务：
 
 `focusDeepSeek` 暂时作为扩展选项，不在助手配置中强制使用。
 
-`showBalloonNotifications`（Boolean，缺省 `true`）由托盘菜单 **「托盘设置…」** 窗口管理，表示是否显示托盘助手的右下角气泡通知。保存后写入本机 `settings.json` 并立即生效；关闭时跳过所有 `ShowBalloonTip` 气泡（日志、托盘菜单状态、扩展 popup 与「最近错误」仍保留）。旧版 `settings.json` 缺少此字段时按 `true` 处理并自动补写；非布尔值按默认 `true` 处理并给出警告。
+弹窗通知由下面六个 Boolean 字段控制，全部缺省 `true`，由托盘菜单 **「弹窗设置」** 窗口统一管理：
 
-> 兼容性：0.2.0 的扩展曾通过 `set-notifications` 消息同步该开关；0.3.0 起助手不再处理此消息，按“未知 `type` 忽略”。升级后通知开关只以托盘设置中的值为准。
+| 字段 | 含义 |
+|---|---|
+| `showBalloonNotifications` | 总开关；关闭后跳过所有 `ShowBalloonTip` 气泡 |
+| `showBalloonSendStatus` | 分类「发送结果」：已发送、正忙已排队、扩展已处理、未连接时提示词已复制 |
+| `showBalloonActions` | 分类「操作成功提示」：提示词/快捷键/弹窗设置已保存、配对地址已复制、设置已重新加载 |
+| `showBalloonWarnings` | 分类「提醒与警告」：没有字幕、Fushi 未运行/未就绪、超时、快捷键部分未生效、服务未启动、启动/重载提醒 |
+| `showBalloonErrors` | 分类「失败与错误」：发送失败、剪贴板/读取/保存失败、服务启动失败、意外错误、启动/重载错误 |
+| `showBalloonStartup` | 分类「启动提示」：首次启动的配对与使用引导 |
+
+保存后写入本机 `settings.json` 并立即生效。显示前助手同时检查总开关与该分类开关；只跳过对应的右下角
+气泡，实际发送/复制、日志、托盘菜单状态、扩展 popup 与「最近错误」仍保留。旧版 `settings.json`
+缺少任一字段时按 `true` 处理并自动补写；非布尔值按默认 `true` 处理并逐字段给出警告。这些字段只存在于
+托盘助手，不进入扩展存储，也不通过 WebSocket 传输。
+
+> 兼容性：0.2.0 的扩展曾通过 `set-notifications` 消息同步总开关；0.3.0 起助手不再处理此消息，按“未知 `type` 忽略”。0.4.1 起新增五个分类字段，旧配置缺省全部开启；升级后通知开关只以弹窗设置中的值为准。

@@ -231,18 +231,13 @@ public sealed class SettingsStore
                     }
                 }
 
-                // showBalloonNotifications（托盘菜单“托盘设置…”里的“右下角弹窗通知”开关；缺省开启）
-                if (TryGetProperty(root, "showBalloonNotifications", out var showBalloonElement))
-                {
-                    if (showBalloonElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                    {
-                        settings.ShowBalloonNotifications = showBalloonElement.GetBoolean();
-                    }
-                    else
-                    {
-                        warnings.Add("showBalloonNotifications 应为 true/false，已使用默认值 true（显示右下角弹窗通知）。");
-                    }
-                }
+                // 弹窗设置（总开关 + 按类型开关；缺省全部开启，旧版 settings.json 自动补全）
+                settings.ShowBalloonNotifications = ReadBoolSetting(root, "showBalloonNotifications", true, warnings, "右下角弹窗通知总开关");
+                settings.ShowBalloonSendStatus = ReadBoolSetting(root, "showBalloonSendStatus", true, warnings, "发送结果提醒");
+                settings.ShowBalloonActions = ReadBoolSetting(root, "showBalloonActions", true, warnings, "操作成功提示");
+                settings.ShowBalloonWarnings = ReadBoolSetting(root, "showBalloonWarnings", true, warnings, "提醒与警告");
+                settings.ShowBalloonErrors = ReadBoolSetting(root, "showBalloonErrors", true, warnings, "失败与错误");
+                settings.ShowBalloonStartup = ReadBoolSetting(root, "showBalloonStartup", true, warnings, "启动提示");
 
                 // promptTemplate
                 if (TryGetProperty(root, "promptTemplate", out var templateElement))
@@ -461,6 +456,22 @@ public sealed class SettingsStore
         }
     }
 
+    private static bool ReadBoolSetting(JsonElement root, string name, bool defaultValue, List<string> warnings, string label)
+    {
+        if (!TryGetProperty(root, name, out var element))
+        {
+            return defaultValue;
+        }
+
+        if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            return element.GetBoolean();
+        }
+
+        warnings.Add($"{name} 应为 true/false，已使用默认值 {(defaultValue ? "true" : "false")}（{label}）。");
+        return defaultValue;
+    }
+
     private static int ReadContextCount(JsonElement root, string name, int defaultValue, List<string> warnings)
     {
         if (!TryGetProperty(root, name, out var element))
@@ -518,6 +529,21 @@ public sealed class SettingsStore
         [JsonPropertyName("showBalloonNotifications")]
         public bool ShowBalloonNotifications { get; set; } = true;
 
+        [JsonPropertyName("showBalloonSendStatus")]
+        public bool ShowBalloonSendStatus { get; set; } = true;
+
+        [JsonPropertyName("showBalloonActions")]
+        public bool ShowBalloonActions { get; set; } = true;
+
+        [JsonPropertyName("showBalloonWarnings")]
+        public bool ShowBalloonWarnings { get; set; } = true;
+
+        [JsonPropertyName("showBalloonErrors")]
+        public bool ShowBalloonErrors { get; set; } = true;
+
+        [JsonPropertyName("showBalloonStartup")]
+        public bool ShowBalloonStartup { get; set; } = true;
+
         [JsonPropertyName("promptTemplate")]
         public string PromptTemplate { get; set; } = "";
 
@@ -533,6 +559,11 @@ public sealed class SettingsStore
             ContextAfter = settings.ContextAfter,
             FocusDeepSeek = settings.FocusDeepSeek,
             ShowBalloonNotifications = settings.ShowBalloonNotifications,
+            ShowBalloonSendStatus = settings.ShowBalloonSendStatus,
+            ShowBalloonActions = settings.ShowBalloonActions,
+            ShowBalloonWarnings = settings.ShowBalloonWarnings,
+            ShowBalloonErrors = settings.ShowBalloonErrors,
+            ShowBalloonStartup = settings.ShowBalloonStartup,
             PromptTemplate = settings.PromptTemplate,
         };
     }

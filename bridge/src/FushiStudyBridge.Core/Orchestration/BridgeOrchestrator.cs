@@ -117,7 +117,7 @@ public sealed class BridgeOrchestrator : IDisposable
         catch (Exception ex)
         {
             _logger.Error("处理触发时发生意外错误", ex);
-            SafeBalloon("发生错误", "处理当前字幕时发生意外错误，详情见日志。", BridgeBalloonKind.Error);
+            SafeBalloon("发生错误", "处理当前字幕时发生意外错误，详情见日志。", BridgeBalloonKind.Error, BridgeBalloonCategory.Error);
             return new TriggerResult { Status = TriggerStatus.Failed, Mode = modeName, Message = "处理当前字幕时发生意外错误，详情见日志。" };
         }
         finally
@@ -138,7 +138,8 @@ public sealed class BridgeOrchestrator : IDisposable
             var kind = query.Error is FushiQueryError.NotActive or FushiQueryError.NotReady or FushiQueryError.EmptyCue
                 ? BridgeBalloonKind.Warning
                 : BridgeBalloonKind.Error;
-            SafeBalloon(BalloonTitleFor(query.Error), query.UserMessage, kind);
+            var category = kind == BridgeBalloonKind.Warning ? BridgeBalloonCategory.Warning : BridgeBalloonCategory.Error;
+            SafeBalloon(BalloonTitleFor(query.Error), query.UserMessage, kind, category);
             return new TriggerResult
             {
                 Status = TriggerStatus.Failed,
@@ -154,7 +155,7 @@ public sealed class BridgeOrchestrator : IDisposable
         if (cue.Length == 0)
         {
             // FushiClient 已拦截；这里是防御性检查。
-            SafeBalloon("当前没有字幕", "当前时刻没有字幕。请确认字幕已加载，或等字幕出现后再按热键。", BridgeBalloonKind.Warning);
+            SafeBalloon("当前没有字幕", "当前时刻没有字幕。请确认字幕已加载，或等字幕出现后再按热键。", BridgeBalloonKind.Warning, BridgeBalloonCategory.Warning);
             return new TriggerResult { Status = TriggerStatus.Failed, Mode = modeName, Message = "当前没有字幕。" };
         }
 
@@ -242,7 +243,8 @@ public sealed class BridgeOrchestrator : IDisposable
             SafeBalloon(
                 "提示词已复制",
                 "未连接 DeepSeek 扩展，提示词已复制，可手动粘贴到 chat.deepseek.com 的输入框后发送。",
-                BridgeBalloonKind.Info);
+                BridgeBalloonKind.Info,
+                BridgeBalloonCategory.SendStatus);
             return new TriggerResult
             {
                 Status = TriggerStatus.Copied,
@@ -253,10 +255,11 @@ public sealed class BridgeOrchestrator : IDisposable
         }
 
         _logger.Warn("提示词既未能发送到扩展，也未能写入剪贴板。");
-        SafeBalloon(
-            "未能复制提示词",
-            "当前未连接 DeepSeek 扩展，且写入剪贴板失败（可能被其他程序临时占用）。请重试，或查看日志。",
-            BridgeBalloonKind.Error);
+            SafeBalloon(
+                "未能复制提示词",
+                "当前未连接 DeepSeek 扩展，且写入剪贴板失败（可能被其他程序临时占用）。请重试，或查看日志。",
+                BridgeBalloonKind.Error,
+                BridgeBalloonCategory.Error);
         return new TriggerResult
         {
             Status = TriggerStatus.Failed,
@@ -291,19 +294,19 @@ public sealed class BridgeOrchestrator : IDisposable
                         var detail = string.IsNullOrWhiteSpace(message.Detail)
                             ? "扩展未能把提示词发送到 DeepSeek。请查看 DeepSeek 标签页后重试。"
                             : Clip(SingleLine(message.Detail), 240);
-                        SafeBalloon("发送到 DeepSeek 失败", detail, BridgeBalloonKind.Error);
+                        SafeBalloon("发送到 DeepSeek 失败", detail, BridgeBalloonKind.Error, BridgeBalloonCategory.Error);
                     }
                     else if (stateName == "sent")
                     {
-                        SafeBalloon("已发送到 DeepSeek", "提示词已填入输入框并发送。", BridgeBalloonKind.Info);
+                        SafeBalloon("已发送到 DeepSeek", "提示词已填入输入框并发送。", BridgeBalloonKind.Info, BridgeBalloonCategory.SendStatus);
                     }
                     else if (stateName == "queued")
                     {
-                        SafeBalloon("DeepSeek 正忙，已排队", "提示词已进入扩展队列，稍后会自动发送。", BridgeBalloonKind.Info);
+                        SafeBalloon("DeepSeek 正忙，已排队", "提示词已进入扩展队列，稍后会自动发送。", BridgeBalloonKind.Info, BridgeBalloonCategory.SendStatus);
                     }
                     else
                     {
-                        SafeBalloon("扩展已处理", "扩展返回了结果，请查看 DeepSeek 标签页。", BridgeBalloonKind.Info);
+                        SafeBalloon("扩展已处理", "扩展返回了结果，请查看 DeepSeek 标签页。", BridgeBalloonKind.Info, BridgeBalloonCategory.SendStatus);
                     }
 
                     break;
@@ -316,11 +319,11 @@ public sealed class BridgeOrchestrator : IDisposable
         }
     }
 
-    private void SafeBalloon(string title, string message, BridgeBalloonKind kind)
+    private void SafeBalloon(string title, string message, BridgeBalloonKind kind, BridgeBalloonCategory category)
     {
         try
         {
-            _ui.ShowBalloon(title, message, kind);
+            _ui.ShowBalloon(title, message, kind, category);
         }
         catch (Exception ex)
         {

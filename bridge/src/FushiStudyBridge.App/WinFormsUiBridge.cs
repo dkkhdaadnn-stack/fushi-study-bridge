@@ -11,15 +11,15 @@ namespace FushiStudyBridge.App;
 internal sealed class WinFormsUiBridge : IBridgeUi, IDisposable
 {
     private readonly BridgeLogger _logger;
-    private readonly Func<bool> _balloonsEnabled;
+    private readonly Func<BridgeSettings>? _settingsProvider;
     private readonly Control _invoker;
     private NotifyIcon? _notifyIcon;
     private bool _disposed;
 
-    public WinFormsUiBridge(BridgeLogger logger, Func<bool>? balloonsEnabled = null)
+    public WinFormsUiBridge(BridgeLogger logger, Func<BridgeSettings>? settingsProvider = null)
     {
         _logger = logger;
-        _balloonsEnabled = balloonsEnabled ?? (() => true);
+        _settingsProvider = settingsProvider;
         _invoker = new Control();
         // 在 UI 线程强制创建隐藏句柄，之后其它线程就可以 BeginInvoke。
         _ = _invoker.Handle;
@@ -57,13 +57,18 @@ internal sealed class WinFormsUiBridge : IBridgeUi, IDisposable
         }
     }
 
-    public void ShowBalloon(string title, string message, BridgeBalloonKind kind = BridgeBalloonKind.Info)
+    public void ShowBalloon(
+        string title,
+        string message,
+        BridgeBalloonKind kind = BridgeBalloonKind.Info,
+        BridgeBalloonCategory category = BridgeBalloonCategory.Action)
     {
         Post(() =>
         {
-            if (!BalloonsEnabled())
+            var allowed = CheckBalloonAllowed(category);
+            if (!allowed.Allowed)
             {
-                _logger.Debug("右下角弹窗通知已关闭，跳过气泡通知。");
+                _logger.Debug(allowed.SkipLog);
                 return;
             }
 
@@ -71,17 +76,35 @@ internal sealed class WinFormsUiBridge : IBridgeUi, IDisposable
         });
     }
 
-    private bool BalloonsEnabled()
+    private (bool Allowed, string SkipLog) CheckBalloonAllowed(BridgeBalloonCategory category)
     {
+        BridgeSettings? settings;
         try
         {
-            return _balloonsEnabled();
+            settings = _settingsProvider?.Invoke();
         }
         catch (Exception ex)
         {
             _logger.Warn($"读取通知开关失败，按开启处理：{ex.GetType().Name}");
-            return true;
+            return (true, "");
         }
+
+        if (settings == null)
+        {
+            return (true, "");
+        }
+
+        if (!settings.ShowBalloonNotifications)
+        {
+            return (false, "右下角弹窗通知已关闭，跳过气泡通知。");
+        }
+
+        if (!settings.IsBalloonCategoryEnabled(category))
+        {
+            return (false, $"弹窗设置中「{BridgeBalloonCategories.DisplayName(category)}」已关闭，跳过气泡通知。");
+        }
+
+        return (true, "");
     }
 
     private void ShowBalloonOnUiThread(string title, string message, BridgeBalloonKind kind)

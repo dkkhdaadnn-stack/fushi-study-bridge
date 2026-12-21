@@ -205,7 +205,7 @@ export class MockWsServer extends EventEmitter {
       client.hello = message;
       this.helloCount += 1;
       this.emit('hello', client, message);
-      this.sendObj(client, { type: 'ready', server: 'FushiStudyBridge', version: '0.4.0' });
+      this.sendObj(client, { type: 'ready', server: 'FushiStudyBridge', version: '0.4.1' });
     } else if (message.type === 'ping') {
       this.pingCount += 1;
       this.sendObj(client, { type: 'pong' });

@@ -1,43 +1,71 @@
-Fushi Study Bridge 0.4.0 — tray settings integration evidence (2026-12-21)
-=========================================================================
+Fushi Study Bridge 0.4.1 — 弹窗设置与通知分类门控证据（2026-12-21）
+===========================================================================
 
-A. Real TrayApplicationContext + redesigned TraySettingsDialog + settings.json
-   (PerMonitorV2; isolated data dir, free loopback port, unique hotkeys F6/F7;
-    harness opened “托盘设置…” through the real ShowTraySettings path,
-    toggled the new switch control and clicked the new rounded 保存 button)
+A. 真实 TrayApplicationContext.ShowTraySettings：三轮「弹窗设置」对话框 + settings.json
+   （PerMonitorV2，隔离数据目录/空闲端口/不常用热键 F6/F7；经真实保存按钮落盘）
 
-first-dialog initial=True
-after-first-close=1
-first save: saved=False logHas=True
-second-dialog initial=False
-second save: saved=True logHas=True
-after-second-close=3
+dialog-1 initial master,warnings,startup=True,True,True categoriesEnabled=True
+after-dialog-1
+dialog-1 saved: master=True,send=True,actions=True,warnings=False,errors=True,startup=False
+dialog-1 logHasSaveLine=True
+dialog-2 initial master,warnings,startup=True,False,False categoriesEnabled=True
+dialog-2 after master off categoriesEnabled=False,False values=False,False
+after-dialog-2
+dialog-2 saved: master=False,send=True,actions=True,warnings=False,errors=True,startup=False
+dialog-2 logHasSaveLine=True
+dialog-3 initial master,warnings,startup=False,False,False categoriesEnabled=False
+after-dialog-3
+dialog-3 saved: master=True,send=True,actions=True,warnings=True,errors=True,startup=False
+dialog-3 logHasSaveLine=True
 INTEGRATION PASSED
 
-Relevant log lines (local data-dir path omitted):
-  [INFO] 已加载设置 <DATA_DIR>\settings.json（port=<free>, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
-  [INFO] 托盘设置已保存：右下角弹窗通知=关闭（changed=True）。
-  [INFO] 托盘设置已保存：右下角弹窗通知=开启（changed=True）。
-  [INFO] Fushi Study Bridge 已退出。
+日志保存行（数据目录路径从略）：
+  [INFO] 弹窗设置已保存：总开关=开启，发送结果=开，操作成功提示=开，提醒与警告=关，失败与错误=开，启动提示=关（changed=True）。
+  [INFO] 弹窗设置已保存：总开关=关闭，发送结果=开，操作成功提示=开，提醒与警告=关，失败与错误=开，启动提示=关（changed=True）。
+  [INFO] 弹窗设置已保存：总开关=开启，发送结果=开，操作成功提示=开，提醒与警告=开，失败与错误=开，启动提示=关（changed=True）。
 
-B. ShowBalloon gate with published 0.4.0 exe
-   (isolated data dir, showBalloonNotifications=false, FakeFushiCli success fixture, WM_HOTKEY id=1)
+要点：关闭总开关时五个分类开关即时禁用并保留原勾选值；重新开启总开关后恢复可用；
+保存关闭总开关后不发成功气泡；重新打开对话框时状态从 settings.json 还原。
 
-log-check: copied=True skip=True
-  [INFO] ===== 启动 Fushi Study Bridge 0.4.0（dataDir=<DATA_DIR>）=====
-  [INFO] 已加载设置 <DATA_DIR>\settings.json（port=<free>, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
-  [INFO] 未连接扩展，prompt 已复制到剪贴板：id=<guid>, mode=context, textChars=346。
+B. 发布 exe 0.4.1 真实门控：FakeFushiCli + WM_HOTKEY + 未连接扩展
+   （隔离数据目录；每次只关闭一个分类；断言对应“跳过气泡通知”DEBUG 日志与实际行为日志）
+
+CASE send-off scenario=success skipOk=True otherOk=True
+  收到触发：mode=context（带上下文）。
+  未连接扩展，prompt 已复制到剪贴板：id=<guid>, mode=context, textChars=346。
+  [DEBUG] 弹窗设置中「发送结果」已关闭，跳过气泡通知。
+
+CASE warning-off scenario=notActive skipOk=True otherOk=True
+  收到触发：mode=context（带上下文）。
+  [WARN] 本次触发未生成提示词：error=NotActive
+  [DEBUG] 弹窗设置中「提醒与警告」已关闭，跳过气泡通知。
+
+CASE error-off scenario=invalidJson skipOk=True otherOk=True
+  收到触发：mode=context（带上下文）。
+  [WARN] 本次触发未生成提示词：error=InvalidOutput
+  [DEBUG] 弹窗设置中「失败与错误」已关闭，跳过气泡通知。
+
+CASE master-off scenario=success skipOk=True otherOk=True
+  收到触发：mode=context（带上下文）。
+  未连接扩展，prompt 已复制到剪贴板：id=<guid>, mode=context, textChars=346。
   [DEBUG] 右下角弹窗通知已关闭，跳过气泡通知。
-saved showBalloonNotifications=False
 
-C. TraySettingsProbe (real TraySettingsDialog via reflection)
-  initial-false=True
-  shown title=Fushi Study Bridge client=700x410 initialCheck=True initialValue=True
+C. TraySettingsProbe（真实 TraySettingsDialog via reflection；96 dpi）
+  initial-snapshot master=False categories=True,False,True,False,True values=False,True,False,True,False,True
+  shown title=Fushi Study Bridge client=900x669 master=True categories=True,True,True,True,True values=True,True,True,True,True,True
   screenshot=...\tray-settings-preview.png
-  value-after-on=True
-  value-after-off=False
+  master-off value=False categoriesEnabled=False,False,False,False,False categoriesValues=True,True,True,True,True
+  master-on categoriesEnabled=True,True,True,True,True
+  toggled values=True,True,True,False,True,False   （关闭「提醒与警告」「启动提示」）
+  restored values=True,True,True,True,True,True
   done
 
-Notes:
-- No user data, real subtitle, token value or personal path is included above.
-- A/B used isolated temporary data directories and were stopped after the run.
+D. 分类语义（与代码/BridgeSettings.IsBalloonCategoryEnabled 对应）
+  - 发送结果 showBalloonSendStatus：已发送到 DeepSeek、正忙已排队、扩展已处理、未连接时提示词已复制。
+  - 操作成功提示 showBalloonActions：提示词/快捷键/弹窗设置已保存、配对地址已复制、设置已重新加载。
+  - 提醒与警告 showBalloonWarnings：没有字幕、Fushi 未运行/未就绪、超时、快捷键部分未生效、服务未启动、启动/重载提醒。
+  - 失败与错误 showBalloonErrors：发送失败、剪贴板/读取/保存失败、服务启动失败、意外错误、启动/重载错误。
+  - 启动提示 showBalloonStartup：首次启动的配对与使用引导（启动检查的警告/错误按上面两类）。
+  总开关 showBalloonNotifications 关闭时覆盖全部五类。
+
+说明：无真实用户字幕、token 或个人路径；集成使用临时数据目录并在结束后停止。

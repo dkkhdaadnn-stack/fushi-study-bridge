@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -214,6 +214,7 @@ internal static class OrchestratorTests
         Assert.Contains("已复制", balloon.Title + balloon.Message);
         Assert.Contains("手动粘贴", balloon.Message);
         Assert.Equal(BridgeBalloonKind.Info, balloon.Kind);
+        Assert.Equal(BridgeBalloonCategory.SendStatus, balloon.Category);
 
         // 未连接时不排队：下一次触发仍是复制，而不是补发。
         fx.NextTrigger();
@@ -242,7 +243,7 @@ internal static class OrchestratorTests
 
         await using var ws = await RawWsClient.ConnectAsync(fx.Server.Port, "/ws?token=" + fx.Settings.Token);
         await ws.ReadTextAsync(); // ready
-        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.0\"}");
+        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.1\"}");
         await Wait.UntilOrThrowAsync(() => fx.Server.HasHelloedClient, "hello");
 
         var first = await fx.Orchestrator.TriggerAsync(BridgePromptMode.Context);
@@ -362,18 +363,23 @@ internal static class OrchestratorTests
         fx.Scenario("notActive");
         var notActive = await TriggerExpectingFailure("没有正在播放的视频");
         Assert.Contains("Fushi", notActive.UserMessage);
+        Assert.Equal(BridgeBalloonCategory.Warning, fx.Ui.Balloons.Last().Category);
 
         fx.Scenario("notReady");
         await TriggerExpectingFailure("尚未就绪");
+        Assert.Equal(BridgeBalloonCategory.Warning, fx.Ui.Balloons.Last().Category);
 
         fx.Scenario("emptyCue");
         await TriggerExpectingFailure("没有字幕");
+        Assert.Equal(BridgeBalloonCategory.Warning, fx.Ui.Balloons.Last().Category);
 
         fx.Scenario("exit69");
         await TriggerExpectingFailure("未在运行");
+        Assert.Equal(BridgeBalloonCategory.Error, fx.Ui.Balloons.Last().Category);
 
         fx.Scenario("invalidJson");
         await TriggerExpectingFailure("无法解析");
+        Assert.Equal(BridgeBalloonCategory.Error, fx.Ui.Balloons.Last().Category);
 
         // 剪贴板写入失败（仍无扩展连接）。
         fx.SetPlayer(42000, 1440000, "今の字幕", srt);
@@ -384,6 +390,7 @@ internal static class OrchestratorTests
         Assert.Equal(TriggerStatus.Failed, copyFailed.Status);
         Assert.Empty(fx.Ui.ClipboardWrites);
         Assert.True(fx.Ui.Balloons.Any(b => (b.Title + b.Message).Contains("剪贴板", StringComparison.Ordinal)));
+        Assert.Equal(BridgeBalloonCategory.Error, fx.Ui.Balloons.Last().Category);
         fx.Ui.ClipboardSucceeds = true;
 
         // 完全找不到 fushi_cli.exe（用注入的 discover 模拟未安装）。
@@ -401,6 +408,7 @@ internal static class OrchestratorTests
             Assert.Equal(TriggerStatus.Failed, missing.Status);
             Assert.Empty(fx.Ui.ClipboardWrites);
             Assert.True(fx.Ui.Balloons.Any(b => b.Title.Contains("未找到 fushi_cli.exe")), "应提示未找到 CLI。");
+            Assert.Equal(BridgeBalloonCategory.Error, fx.Ui.Balloons.Last().Category);
             Assert.Contains("未找到 fushi_cli.exe", missing.UserMessage);
         }
 
@@ -489,7 +497,7 @@ internal static class OrchestratorTests
 
         await using var ws = await RawWsClient.ConnectAsync(fx.Server.Port, "/ws?token=" + fx.Settings.Token);
         await ws.ReadTextAsync();
-        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.0\"}");
+        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.1\"}");
         await Wait.UntilOrThrowAsync(() => fx.Server.HasHelloedClient, "hello");
 
         var sent = await fx.Orchestrator.TriggerAsync(BridgePromptMode.Context);
@@ -502,6 +510,7 @@ internal static class OrchestratorTests
         var errorBalloon = fx.Ui.Balloons.First(b => b.Title.Contains("发送到 DeepSeek 失败"));
         Assert.Contains("输入框没找到，请手动粘贴", errorBalloon.Message);
         Assert.Equal(BridgeBalloonKind.Error, errorBalloon.Kind);
+        Assert.Equal(BridgeBalloonCategory.Error, errorBalloon.Category);
 
         var log = fx.ReadLog();
         Assert.Contains("ack", log);
@@ -511,13 +520,16 @@ internal static class OrchestratorTests
 
         await ws.SendTextAsync("{\"type\":\"result\",\"id\":\"x\",\"ok\":true,\"state\":\"sent\",\"detail\":\"\"}");
         await Wait.UntilOrThrowAsync(() => fx.Ui.Balloons.Any(b => b.Title.Contains("已发送到 DeepSeek")), "sent result 应气泡提示");
+        Assert.Equal(BridgeBalloonCategory.SendStatus, fx.Ui.Balloons.First(b => b.Title.Contains("已发送到 DeepSeek")).Category);
 
         await ws.SendTextAsync("{\"type\":\"result\",\"id\":\"y\",\"ok\":true,\"state\":\"queued\"}");
         await Wait.UntilOrThrowAsync(() => fx.Ui.Balloons.Any(b => b.Title.Contains("已排队") || b.Title.Contains("正忙")), "queued result 应气泡提示");
+        Assert.Equal(BridgeBalloonCategory.SendStatus, fx.Ui.Balloons.First(b => b.Title.Contains("已排队") || b.Title.Contains("正忙")).Category);
 
         // 缺少 detail/state 的失败 result 也能给出兜底提示，不崩。
         await ws.SendTextAsync("{\"type\":\"result\",\"id\":\"z\",\"ok\":false}");
         await Wait.UntilOrThrowAsync(() => fx.Ui.Balloons.Count(b => b.Title.Contains("发送到 DeepSeek 失败")) >= 2, "无 detail 的失败 result 也应有兜底提示");
+        Assert.Equal(BridgeBalloonCategory.Error, fx.Ui.Balloons.Last(b => b.Title.Contains("发送到 DeepSeek 失败")).Category);
 
         // 连接仍正常。
         await ws.SendTextAsync("{\"type\":\"ping\"}");

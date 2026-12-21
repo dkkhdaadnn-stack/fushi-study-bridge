@@ -1,1 +1,1 @@
-e99b3fc849b7137bf98bcaf8177bb1450e368773cbb20bc124ee6f86e5822ea4  fushi-study-bridge-extension-v0.4.0.zip
+f5ffb58134cdb623c4da732e54133f4f02ae53a56bdfedad0ac920fe0441508a  fushi-study-bridge-extension-v0.4.1.zip

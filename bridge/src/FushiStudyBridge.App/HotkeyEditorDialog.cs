@@ -5,7 +5,7 @@ using FushiStudyBridge.Core;
 namespace FushiStudyBridge.App;
 
 /// <summary>
-/// 托盘菜单“自定义快捷键…”打开的编辑器：点击两个“录制”按钮后直接按组合键。
+/// 托盘菜单“自定义快捷键”打开的编辑器：点击两个“录制”按钮后直接按组合键。
 /// 仅负责采集与校验；保存与重新注册由 TrayApplicationContext 完成。
 /// </summary>
 internal sealed class HotkeyEditorDialog : Form
@@ -67,6 +67,7 @@ internal sealed class HotkeyEditorDialog : Form
 
         BuildLayout();
         DialogUi.ApplyWindowIcon(this);
+        DialogUi.ApplyWindowChrome(this);
 
         _contextRecordButton.Click += (_, _) => BeginRecording(1);
         _currentRecordButton.Click += (_, _) => BeginRecording(2);

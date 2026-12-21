@@ -5,7 +5,7 @@ using FushiStudyBridge.Core;
 namespace FushiStudyBridge.App;
 
 /// <summary>
-/// 托盘菜单“自定义提示词…”打开的编辑器。只负责编辑与校验，
+/// 托盘菜单“自定义提示词”打开的编辑器。只负责编辑与校验，
 /// 持久化由 TrayApplicationContext 在 DialogResult.OK 后通过 SettingsStore 完成。
 /// </summary>
 internal sealed class PromptEditorDialog : Form
@@ -96,6 +96,7 @@ internal sealed class PromptEditorDialog : Form
 
         BuildLayout();
         DialogUi.ApplyWindowIcon(this);
+        DialogUi.ApplyWindowChrome(this);
 
         _templateBox.TextChanged += OnEditorTextChanged;
         _resetButton.Click += OnResetClick;

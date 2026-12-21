@@ -122,11 +122,11 @@ fushi_cli.exe video player --json --no-launch
 
 ## 提示词自定义
 
-托盘的「自定义提示词…」打开 `PromptEditorDialog`：编辑 `promptTemplate`（提示词模板），
+托盘的「自定义提示词」打开 `PromptEditorDialog`：编辑 `promptTemplate`（提示词模板），
 支持 `{{title}}` / `{{cue}}` / `{{context}}` / `{{position}}`，窗口用示例字幕预览并显示
 字符数；「保存」后写回 `settings.json` 并立即对下一次热键生效（不重启、不重新配对）。
 
-托盘的「自定义快捷键…」打开 `HotkeyEditorDialog`：按“录制…”后按下新组合键，
+托盘的「自定义快捷键」打开 `HotkeyEditorDialog`：按“录制…”后按下新组合键，
 `HotkeySettingsValidator` 规范化并拒绝非法/重复组合；保存同样写回 `settings.json`
 并立即 `HotkeyManager.Apply` 重新注册两个全局热键。清除输入框表示禁用该热键，
 仍可用托盘菜单触发。修改快捷键不会改 Fushi 的设置或数据库。
@@ -136,9 +136,9 @@ fushi_cli.exe video player --json --no-launch
 `Ctrl+A/C/V/X/Z`、`Ctrl+Backspace` 等文本框编辑快捷键在 `KeyDown` 之前被吞掉，
 从而支持只用一个 `Ctrl`（或 `Alt` / `Shift`）加其他键的组合。
 
-## 二级对话框界面（0.4.0）
+## 二级对话框界面（0.4.0 引入，0.4.1 细化）
 
-「自定义提示词…」「自定义快捷键…」「托盘设置…」三个窗口共用
+「自定义提示词」「自定义快捷键」「弹窗设置」三个窗口共用
 `bridge/src/FushiStudyBridge.App/DialogUi.cs` 的外观与控件，只负责编辑和校验；
 持久化仍由 `TrayApplicationContext` 在 `DialogResult.OK` 后完成。
 
@@ -158,17 +158,38 @@ fushi_cli.exe video player --json --no-launch
 - 三个窗口使用原生标题栏（统一应用图标）并设置 `AutoScaleDimensions = 96x96` +
   `AutoScaleMode.Dpi`；自绘圆角、描边、开关与滚动条按 `DeviceDpi` 缩放。已用
   PerMonitorV2 / 125% 逐张检查三窗口布局；未实现深色主题或主题切换。
+- 0.4.1 起 `DialogUi.ApplyWindowChrome` 在窗口句柄创建与显示时调用 `DwmSetWindowAttribute`：
+  `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`，`DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`
+  （Windows 11 22000+），隐藏系统在窗口四周绘制的 1px 细边框；原生标题栏、关闭按钮、
+  圆角与 DWM 阴影保留。旧版 Windows 不支持该属性时静默忽略，保持默认边框。
+- 弹窗设置窗口用两列网格放五个分类开关，总开关关闭时分类开关 `Enabled=false` 但保留
+  `.Checked`；`OnShown` 后按实际内容高度收缩窗口并把高度限制在工作区内，避免高 DPI
+  固定高度留下大片空白。
 
-## 右下角弹窗通知开关（托盘设置）
+## 弹窗通知分类与开关（弹窗设置，0.4.1）
 
-托盘右键菜单的 **「托盘设置…」** 打开 `TraySettingsDialog`
-（`bridge/src/FushiStudyBridge.App/TraySettingsDialog.cs`），其中只有「显示右下角弹窗通知」药丸开关
-与实时状态、说明文字（仍是单个 `showBalloonNotifications` 布尔值）。
-保存时由 `TrayApplicationContext.ShowTraySettings()` 把 `showBalloonNotifications` 写入
-`settings.json`、替换内存设置；`WinFormsUiBridge` 在调用 `NotifyIcon.ShowBalloonTip` 前读取该设置：
-关闭时跳过气泡并写 DEBUG 日志（`右下角弹窗通知已关闭，跳过气泡通知。`），
-日志、托盘菜单状态、扩展 popup 与「最近错误」不受影响。
+托盘右键菜单的 **「弹窗设置」** 打开 `TraySettingsDialog`
+（`bridge/src/FushiStudyBridge.App/TraySettingsDialog.cs`）：总开关「右下角弹窗通知」
+（`showBalloonNotifications`）加五个分类开关（`showBalloonSendStatus` / `showBalloonActions` /
+`showBalloonWarnings` / `showBalloonErrors` / `showBalloonStartup`，默认全部 `true`），
+界面有实时状态、两列分类说明卡片与「关闭某类后仍会保留」提示。
 
-该开关只属于托盘助手：不经过 WebSocket，不保存在扩展存储里，扩展设置页也不显示它。
+`BridgeBalloonCategory`（`SendStatus` / `Action` / `Warning` / `Error` / `Startup`）在每次
+`IBridgeUi.ShowBalloon` 调用时随之传入；发送与结果回调来自 `BridgeOrchestrator`，托盘操作、
+设置保存、热键/保存失败与启动提示来自 `TrayApplicationContext`。启动时若同时有多条 startup
+notes，先按各自分类过滤，再聚合显示；聚合气泡的分类取最高严重级别（`BridgeBalloonKind`）
+对应那条 note 的分类。
+
+`WinFormsUiBridge.ShowBalloon` 在投递后调用 `CheckBalloonAllowed(category)`：先读
+`BridgeSettings.ShowBalloonNotifications`，再读 `BridgeSettings.IsBalloonCategoryEnabled(category)`
+（总开关关闭则所有分类为 false）。不允许时只写 DEBUG 日志并返回，不调用 `ShowBalloonTip`：
+总开关关闭写 `右下角弹窗通知已关闭，跳过气泡通知。`；分类关闭写
+`弹窗设置中「<分类显示名>」已关闭，跳过气泡通知。`。被跳过的只是气泡；实际发送/复制提示词、
+写日志、更新托盘菜单状态、扩展 popup 与「最近错误」都不受影响。
+
+`TrayApplicationContext.ShowTraySettings()` 打开对话框时传入当前设置快照；确认后克隆设置、
+写入六个布尔值，`SettingsStore.Save` 成功后替换内存中的 `_settings` 并立即生效；失败时只
+气泡/日志告警且不改当前值。保存成功日志记录总开关与五个分类的开关状态及 `changed`。
+分类与总开关只属于托盘助手：不经过 WebSocket，不保存在扩展存储里，扩展设置页也不显示它们。
 托盘助手未运行或扩展未连接时仍按 `settings.json` 中的值工作；0.2.0 扩展可能仍会发送
-`set-notifications`，0.3.0 助手按“未知 type 忽略”。
+`set-notifications`，0.3.0 起助手按“未知 type 忽略”。

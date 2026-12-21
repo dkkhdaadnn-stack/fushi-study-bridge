@@ -30,7 +30,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _shutdown;
     private bool _reloading;
 
-    private sealed record StartupNote(string Message, BridgeBalloonKind Kind);
+    private sealed record StartupNote(string Message, BridgeBalloonKind Kind, BridgeBalloonCategory Category);
 
     public TrayApplicationContext(string dataDir, BridgeLogger logger, string? dataDirArgumentError = null)
     {
@@ -44,16 +44,19 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (dataDirArgumentError != null)
         {
             _logger.Warn(dataDirArgumentError);
-            _startupNotes.Add(new StartupNote(dataDirArgumentError, BridgeBalloonKind.Warning));
+            _startupNotes.Add(new StartupNote(dataDirArgumentError, BridgeBalloonKind.Warning, BridgeBalloonCategory.Warning));
         }
 
         foreach (var warning in load.Warnings)
         {
             _logger.Warn("设置：" + warning);
-            _startupNotes.Add(new StartupNote(warning, load.RecoveredFromInvalid ? BridgeBalloonKind.Error : BridgeBalloonKind.Warning));
+            _startupNotes.Add(new StartupNote(
+                warning,
+                load.RecoveredFromInvalid ? BridgeBalloonKind.Error : BridgeBalloonKind.Warning,
+                load.RecoveredFromInvalid ? BridgeBalloonCategory.Error : BridgeBalloonCategory.Warning));
         }
 
-        _ui = new WinFormsUiBridge(_logger, () => _settings.ShowBalloonNotifications);
+        _ui = new WinFormsUiBridge(_logger, () => _settings);
 
         _appIcon = TrayIconFactory.Create();
         _menu = new TrayMenu(
@@ -95,12 +98,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _logger.Warn(issue);
             }
 
-            _startupNotes.Add(new StartupNote(string.Join(" ", hotkeys.Issues) + " 仍可通过托盘菜单手动触发。", BridgeBalloonKind.Warning));
+            _startupNotes.Add(new StartupNote(
+                string.Join(" ", hotkeys.Issues) + " 仍可通过托盘菜单手动触发。",
+                BridgeBalloonKind.Warning,
+                BridgeBalloonCategory.Warning));
         }
 
         if (!TryStartServer(_settings.Port, _settings.Token, out var serverStartError))
         {
-            _startupNotes.Add(new StartupNote(serverStartError ?? "本地服务启动失败。", BridgeBalloonKind.Error));
+            _startupNotes.Add(new StartupNote(serverStartError ?? "本地服务启动失败。", BridgeBalloonKind.Error, BridgeBalloonCategory.Error));
         }
 
         RefreshMenuLabels();
@@ -108,7 +114,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (_createdNew)
         {
-            _startupNotes.Add(new StartupNote(BuildFirstRunHint(), BridgeBalloonKind.Info));
+            _startupNotes.Add(new StartupNote(BuildFirstRunHint(), BridgeBalloonKind.Info, BridgeBalloonCategory.Startup));
         }
 
         _startupTimer = new System.Windows.Forms.Timer { Interval = 700 };
@@ -145,25 +151,28 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void OnStartupTimerTick(object? sender, EventArgs e)
     {
         _startupTimer.Stop();
-        if (_startupNotes.Count == 0 || _shutdown)
+        var visibleNotes = _startupNotes.Where(note => _settings.IsBalloonCategoryEnabled(note.Category)).ToList();
+        if (visibleNotes.Count == 0 || _shutdown)
         {
             return;
         }
 
         var worst = BridgeBalloonKind.Info;
-        foreach (var note in _startupNotes)
+        var worstCategory = BridgeBalloonCategory.Startup;
+        foreach (var note in visibleNotes)
         {
             if (note.Kind > worst)
             {
                 worst = note.Kind;
+                worstCategory = note.Category;
             }
         }
 
         var title = worst == BridgeBalloonKind.Info
             ? (_createdNew ? "Fushi Study Bridge 已启动" : "Fushi Study Bridge")
             : "Fushi Study Bridge 启动提示";
-        var message = string.Join(" ", _startupNotes.Select(note => note.Message));
-        _ui.ShowBalloon(title, message, worst);
+        var message = string.Join(" ", visibleNotes.Select(note => note.Message));
+        _ui.ShowBalloon(title, message, worst, worstCategory);
     }
 
     private void OnServerConnectionStateChanged()
@@ -251,7 +260,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var copied = await _ui.CopyToClipboardAsync(url).ConfigureAwait(true);
             if (!copied)
             {
-                _ui.ShowBalloon("复制失败", "未能写入剪贴板，请稍后重试。", BridgeBalloonKind.Error);
+                _ui.ShowBalloon("复制失败", "未能写入剪贴板，请稍后重试。", BridgeBalloonKind.Error, BridgeBalloonCategory.Error);
                 return;
             }
 
@@ -260,20 +269,22 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _ui.ShowBalloon(
                     "配对地址已复制",
                     "已复制，但本地服务当前未启动；请先解决端口占用问题或重新加载设置，再让扩展连接。",
-                    BridgeBalloonKind.Warning);
+                    BridgeBalloonKind.Warning,
+                    BridgeBalloonCategory.Warning);
             }
             else
             {
                 _ui.ShowBalloon(
                     "配对地址已复制",
                     "已复制，请粘贴到浏览器扩展的连接地址中；地址包含访问 token，请勿分享给他人。",
-                    BridgeBalloonKind.Info);
+                    BridgeBalloonKind.Info,
+                    BridgeBalloonCategory.Action);
             }
         }
         catch (Exception ex)
         {
             _logger.Error("复制配对地址失败", ex);
-            _ui.ShowBalloon("复制失败", "复制配对地址时出错，详情见日志。", BridgeBalloonKind.Error);
+            _ui.ShowBalloon("复制失败", "复制配对地址时出错，详情见日志。", BridgeBalloonKind.Error, BridgeBalloonCategory.Error);
         }
     }
 
@@ -300,7 +311,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _ui.ShowBalloon(
                     "提示词保存失败",
                     error ?? $"未能写入 settings.json，请检查数据目录权限后重试：{_dataDir}",
-                    BridgeBalloonKind.Error);
+                    BridgeBalloonKind.Error,
+                    BridgeBalloonCategory.Error);
                 return;
             }
 
@@ -311,12 +323,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _ui.ShowBalloon(
                 "提示词已保存",
                 "已立即生效。下次按热键将使用新的提示词。",
-                BridgeBalloonKind.Info);
+                BridgeBalloonKind.Info,
+                BridgeBalloonCategory.Action);
         }
         catch (Exception ex)
         {
             _logger.Error("打开或保存自定义提示词失败", ex);
-            _ui.ShowBalloon("自定义提示词失败", "打开或保存提示词时出错，详情见日志。", BridgeBalloonKind.Error);
+            _ui.ShowBalloon("自定义提示词失败", "打开或保存提示词时出错，详情见日志。", BridgeBalloonKind.Error, BridgeBalloonCategory.Error);
         }
     }
 
@@ -344,7 +357,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _ui.ShowBalloon(
                     "快捷键保存失败",
                     error ?? $"未能写入 settings.json，请检查数据目录权限后重试：{_dataDir}",
-                    BridgeBalloonKind.Error);
+                    BridgeBalloonKind.Error,
+                    BridgeBalloonCategory.Error);
                 return;
             }
 
@@ -361,24 +375,26 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _ui.ShowBalloon(
                     "快捷键已保存，但部分未生效",
                     Clip(string.Join(" ", applied.Issues), 250),
-                    BridgeBalloonKind.Warning);
+                    BridgeBalloonKind.Warning,
+                    BridgeBalloonCategory.Warning);
             }
             else
             {
                 _ui.ShowBalloon(
                     "快捷键已保存",
                     $"已立即生效。带上下文：{contextLabel}；仅当前句：{currentLabel}。",
-                    BridgeBalloonKind.Info);
+                    BridgeBalloonKind.Info,
+                    BridgeBalloonCategory.Action);
             }
         }
         catch (Exception ex)
         {
             _logger.Error("打开或保存自定义快捷键失败", ex);
-            _ui.ShowBalloon("自定义快捷键失败", "打开或保存快捷键时出错，详情见日志。", BridgeBalloonKind.Error);
+            _ui.ShowBalloon("自定义快捷键失败", "打开或保存快捷键时出错，详情见日志。", BridgeBalloonKind.Error, BridgeBalloonCategory.Error);
         }
     }
 
-    /// <summary>托盘菜单“托盘设置…”：目前包含“右下角弹窗通知”开关；保存后写回 settings.json 并立即生效。</summary>
+    /// <summary>托盘菜单“弹窗设置”：总开关 + 按通知类型开关；保存后写回 settings.json 并立即生效。</summary>
     private void ShowTraySettings()
     {
         if (_shutdown)
@@ -388,40 +404,66 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         try
         {
-            using var dialog = new TraySettingsDialog(_settings.ShowBalloonNotifications);
+            using var dialog = new TraySettingsDialog(_settings);
             if (dialog.ShowDialog() != DialogResult.OK)
             {
-                _logger.Debug("托盘设置对话框已取消。");
+                _logger.Debug("弹窗设置对话框已取消。");
                 return;
             }
 
             var wasEnabled = _settings.ShowBalloonNotifications;
+            var wasSend = _settings.ShowBalloonSendStatus;
+            var wasActions = _settings.ShowBalloonActions;
+            var wasWarnings = _settings.ShowBalloonWarnings;
+            var wasErrors = _settings.ShowBalloonErrors;
+            var wasStartup = _settings.ShowBalloonStartup;
             var enabled = dialog.ShowBalloonNotificationsValue;
+            var send = dialog.ShowBalloonSendStatusValue;
+            var actions = dialog.ShowBalloonActionsValue;
+            var warnings = dialog.ShowBalloonWarningsValue;
+            var errors = dialog.ShowBalloonErrorsValue;
+            var startup = dialog.ShowBalloonStartupValue;
             var updated = _settings.Clone();
             updated.ShowBalloonNotifications = enabled;
+            updated.ShowBalloonSendStatus = send;
+            updated.ShowBalloonActions = actions;
+            updated.ShowBalloonWarnings = warnings;
+            updated.ShowBalloonErrors = errors;
+            updated.ShowBalloonStartup = startup;
             if (!_store.Save(updated, out var error))
             {
                 _ui.ShowBalloon(
-                    "托盘设置保存失败",
+                    "弹窗设置保存失败",
                     error ?? $"未能写入 settings.json，请检查数据目录权限后重试：{_dataDir}",
-                    BridgeBalloonKind.Error);
+                    BridgeBalloonKind.Error,
+                    BridgeBalloonCategory.Error);
                 return;
             }
 
             _settings = updated;
-            _logger.Info($"托盘设置已保存：右下角弹窗通知={(enabled ? "开启" : "关闭")}（changed={wasEnabled != enabled}）。");
+            var changed = wasEnabled != enabled || wasSend != send || wasActions != actions
+                          || wasWarnings != warnings || wasErrors != errors || wasStartup != startup;
+            static string OnOff(bool value) => value ? "开" : "关";
+            _logger.Info(
+                $"弹窗设置已保存：总开关={(enabled ? "开启" : "关闭")}，发送结果={OnOff(send)}，操作成功提示={OnOff(actions)}，" +
+                $"提醒与警告={OnOff(warnings)}，失败与错误={OnOff(errors)}，启动提示={OnOff(startup)}（changed={changed}）。");
             if (enabled)
             {
                 _ui.ShowBalloon(
-                    "托盘设置已保存",
+                    "弹窗设置已保存",
                     wasEnabled ? "设置已保存，右下角弹窗通知保持开启。" : "右下角弹窗通知已开启。",
-                    BridgeBalloonKind.Info);
+                    BridgeBalloonKind.Info,
+                    BridgeBalloonCategory.Action);
             }
         }
         catch (Exception ex)
         {
-            _logger.Error("打开或保存托盘设置失败", ex);
-            _ui.ShowBalloon("托盘设置失败", "打开或保存托盘设置时出错，详情见日志。", BridgeBalloonKind.Error);
+            _logger.Error("打开或保存弹窗设置失败", ex);
+            _ui.ShowBalloon(
+                "弹窗设置失败",
+                "打开或保存弹窗设置时出错，详情见日志。",
+                BridgeBalloonKind.Error,
+                BridgeBalloonCategory.Error);
         }
     }
 
@@ -492,16 +534,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
             var hasProblem = _serverError != null || load.RecoveredFromInvalid;
             var message = notes.Count > 0 ? string.Join(" ", notes) : "新的设置已生效。";
+            var reloadKind = hasProblem ? BridgeBalloonKind.Error : (notes.Count > 0 ? BridgeBalloonKind.Warning : BridgeBalloonKind.Info);
+            var reloadCategory = hasProblem ? BridgeBalloonCategory.Error
+                : notes.Count > 0 ? BridgeBalloonCategory.Warning
+                : BridgeBalloonCategory.Action;
             _ui.ShowBalloon(
                 hasProblem ? "重新加载设置：需要处理" : "设置已重新加载",
                 Clip(message, 250),
-                hasProblem ? BridgeBalloonKind.Error : (notes.Count > 0 ? BridgeBalloonKind.Warning : BridgeBalloonKind.Info));
+                reloadKind,
+                reloadCategory);
             _logger.Info($"设置重新加载完成（port={_settings.Port}, serverRunning={_server.IsRunning}, hotkeys={hotkeys.Registered.Count}, warnings={notes.Count}）。");
         }
         catch (Exception ex)
         {
             _logger.Error("重新加载设置失败", ex);
-            _ui.ShowBalloon("重新加载设置失败", "读取或应用设置时出错，详情见日志。", BridgeBalloonKind.Error);
+            _ui.ShowBalloon("重新加载设置失败", "读取或应用设置时出错，详情见日志。", BridgeBalloonKind.Error, BridgeBalloonCategory.Error);
         }
         finally
         {

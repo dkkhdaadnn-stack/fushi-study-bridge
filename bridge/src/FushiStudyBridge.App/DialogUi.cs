@@ -941,6 +941,14 @@ internal sealed class ToggleSwitch : CheckBox
 
 internal static class DialogUi
 {
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaBorderColor = 34;
+    private const int DwmwaColorNone = unchecked((int)0xFFFFFFFE);
+    private const int DwmwcpRound = 2;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
     public static readonly Font BodyFont = new("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
     public static readonly Font BodySmallFont = new("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
     public static readonly Font StrongFont = new("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point);
@@ -1012,6 +1020,36 @@ internal static class DialogUi
         var icon = TrayIconFactory.Create(32);
         form.Icon = icon;
         form.FormClosed += (_, _) => icon.Dispose();
+    }
+
+    /// <summary>
+    /// Windows 11：保留原生标题栏与窗口阴影/圆角，但让 DWM 不绘制窗口四周的 1px 细边框
+    /// （否则浅色内容贴边时会看到一条灰黑细线）；旧版 Windows 忽略返回值，退回系统默认边框。
+    /// </summary>
+    public static void ApplyWindowChrome(Form form)
+    {
+        void Apply()
+        {
+            try
+            {
+                if (form.IsDisposed || !form.IsHandleCreated)
+                {
+                    return;
+                }
+
+                var corner = DwmwcpRound;
+                _ = DwmSetWindowAttribute(form.Handle, DwmwaWindowCornerPreference, ref corner, sizeof(int));
+                var none = DwmwaColorNone;
+                _ = DwmSetWindowAttribute(form.Handle, DwmwaBorderColor, ref none, sizeof(int));
+            }
+            catch
+            {
+                // 旧版 Windows 没有该 DWM 属性：保留默认边框。
+            }
+        }
+
+        form.HandleCreated += (_, _) => Apply();
+        form.Shown += (_, _) => Apply();
     }
 
     /// <summary>品牌横幅：左侧应用图标，右侧为眉题、页面标题与一句说明。</summary>

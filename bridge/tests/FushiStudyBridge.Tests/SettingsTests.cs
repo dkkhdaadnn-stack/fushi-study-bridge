@@ -16,7 +16,7 @@ internal static class SettingsTests
         tests.Add(new TestCase("Settings: valid edge values are accepted", ValidEdgeValues));
         tests.Add(new TestCase("Settings: partial file is completed and token generated", PartialFileCompleted));
         tests.Add(new TestCase("Settings: Save writes camelCase UTF-8 (no BOM) and round-trips", SaveRoundTrip));
-        tests.Add(new TestCase("Settings: showBalloonNotifications defaults on, round-trips, and repairs invalid values", NotificationPreferenceRoundTrip));
+        tests.Add(new TestCase("Settings: popup notification master + category toggles default on, round-trip, gate, and repair invalid values", NotificationPreferenceRoundTrip));
         tests.Add(new TestCase("Settings: unwritable data dir degrades gracefully without throwing", UnwritableDataDirDegrades));
         tests.Add(new TestCase("Paths: --data-dir overrides env; env overrides default", DataDirPrecedence));
         tests.Add(new TestCase("Paths: pairing URL and single-instance mutex name", PairingUrlAndMutex));
@@ -46,6 +46,15 @@ internal static class SettingsTests
         Assert.Equal(1, s.ContextAfter);
         Assert.False(s.FocusDeepSeek);
         Assert.True(s.ShowBalloonNotifications);
+        Assert.True(s.ShowBalloonSendStatus);
+        Assert.True(s.ShowBalloonActions);
+        Assert.True(s.ShowBalloonWarnings);
+        Assert.True(s.ShowBalloonErrors);
+        Assert.True(s.ShowBalloonStartup);
+        foreach (var category in Enum.GetValues<BridgeBalloonCategory>())
+        {
+            Assert.True(s.IsBalloonCategoryEnabled(category), $"{category} 默认应允许弹窗。");
+        }
         Assert.Contains("{{title}}", s.PromptTemplate);
         Assert.Contains("{{cue}}", s.PromptTemplate);
         Assert.Contains("{{context}}", s.PromptTemplate);
@@ -74,6 +83,11 @@ internal static class SettingsTests
         Assert.Equal(1, root.GetProperty("contextAfter").GetInt32());
         Assert.False(root.GetProperty("focusDeepSeek").GetBoolean());
         Assert.True(root.GetProperty("showBalloonNotifications").GetBoolean());
+        Assert.True(root.GetProperty("showBalloonSendStatus").GetBoolean());
+        Assert.True(root.GetProperty("showBalloonActions").GetBoolean());
+        Assert.True(root.GetProperty("showBalloonWarnings").GetBoolean());
+        Assert.True(root.GetProperty("showBalloonErrors").GetBoolean());
+        Assert.True(root.GetProperty("showBalloonStartup").GetBoolean());
         Assert.Contains("{{cue}}", root.GetProperty("promptTemplate").GetString());
 
         var reload = store.LoadOrCreate();
@@ -105,6 +119,11 @@ internal static class SettingsTests
             ContextAfter = 0,
             FocusDeepSeek = true,
             ShowBalloonNotifications = false,
+            ShowBalloonSendStatus = false,
+            ShowBalloonActions = false,
+            ShowBalloonWarnings = true,
+            ShowBalloonErrors = false,
+            ShowBalloonStartup = true,
             PromptTemplate = "标题：{{title}}\r\n当前：{{cue}}\r\n位置：{{position}}\r\n上下文：{{context}}",
         };
         Assert.True(store.Save(custom, out var error), error ?? "Save 应成功。");
@@ -121,6 +140,11 @@ internal static class SettingsTests
         Assert.Equal(0, reloaded.Settings.ContextAfter);
         Assert.True(reloaded.Settings.FocusDeepSeek);
         Assert.False(reloaded.Settings.ShowBalloonNotifications);
+        Assert.False(reloaded.Settings.ShowBalloonSendStatus);
+        Assert.False(reloaded.Settings.ShowBalloonActions);
+        Assert.True(reloaded.Settings.ShowBalloonWarnings);
+        Assert.False(reloaded.Settings.ShowBalloonErrors);
+        Assert.True(reloaded.Settings.ShowBalloonStartup);
         Assert.Equal(custom.PromptTemplate, reloaded.Settings.PromptTemplate);
     }
 
@@ -199,6 +223,11 @@ internal static class SettingsTests
   ""contextAfter"": 99,
   ""focusDeepSeek"": ""no"",
   ""showBalloonNotifications"": ""off"",
+  ""showBalloonSendStatus"": ""yes"",
+  ""showBalloonActions"": 0,
+  ""showBalloonWarnings"": null,
+  ""showBalloonErrors"": ""off"",
+  ""showBalloonStartup"": 1,
   ""promptTemplate"": ""   ""
 }";
         File.WriteAllText(Path.Combine(dataDir, "settings.json"), raw, new UTF8Encoding(false));
@@ -217,6 +246,11 @@ internal static class SettingsTests
         Assert.Contains("contextAfter", joined);
         Assert.Contains("focusDeepSeek", joined);
         Assert.Contains("showBalloonNotifications", joined);
+        Assert.Contains("showBalloonSendStatus", joined);
+        Assert.Contains("showBalloonActions", joined);
+        Assert.Contains("showBalloonWarnings", joined);
+        Assert.Contains("showBalloonErrors", joined);
+        Assert.Contains("showBalloonStartup", joined);
         Assert.Contains("promptTemplate", joined);
 
         Assert.Equal(47831, s.Port);
@@ -230,6 +264,11 @@ internal static class SettingsTests
         Assert.Equal(10, s.ContextAfter);
         Assert.False(s.FocusDeepSeek);
         Assert.True(s.ShowBalloonNotifications);
+        Assert.True(s.ShowBalloonSendStatus);
+        Assert.True(s.ShowBalloonActions);
+        Assert.True(s.ShowBalloonWarnings);
+        Assert.True(s.ShowBalloonErrors);
+        Assert.True(s.ShowBalloonStartup);
         Assert.Equal(DefaultPromptTemplate.Text, s.PromptTemplate);
         Assert.True(result.Saved, "修复后应写回归一化设置。");
 
@@ -310,6 +349,11 @@ internal static class SettingsTests
             HotkeyCurrent = "Ctrl+Shift+K",
             FushiCliPath = "C:\\工具\\fushi_cli.exe",
             ShowBalloonNotifications = false,
+            ShowBalloonSendStatus = false,
+            ShowBalloonActions = true,
+            ShowBalloonWarnings = false,
+            ShowBalloonErrors = true,
+            ShowBalloonStartup = false,
         };
         Assert.True(store.Save(settings, out var error));
         Assert.Null(error);
@@ -319,6 +363,11 @@ internal static class SettingsTests
         Assert.Contains("工具", json);
         Assert.Contains("\"promptTemplate\"", json);
         Assert.Contains("\"showBalloonNotifications\": false", json);
+        Assert.Contains("\"showBalloonSendStatus\": false", json);
+        Assert.Contains("\"showBalloonActions\": true", json);
+        Assert.Contains("\"showBalloonWarnings\": false", json);
+        Assert.Contains("\"showBalloonErrors\": true", json);
+        Assert.Contains("\"showBalloonStartup\": false", json);
         Assert.DoesNotContain("\"extraPrompt\"", json);
         Assert.DoesNotContain("pairingUrl", json);
 
@@ -330,6 +379,11 @@ internal static class SettingsTests
         Assert.Equal(settings.Hotkey, loaded.Hotkey);
         Assert.Equal(settings.HotkeyCurrent, loaded.HotkeyCurrent);
         Assert.False(loaded.ShowBalloonNotifications);
+        Assert.False(loaded.ShowBalloonSendStatus);
+        Assert.True(loaded.ShowBalloonActions);
+        Assert.False(loaded.ShowBalloonWarnings);
+        Assert.True(loaded.ShowBalloonErrors);
+        Assert.False(loaded.ShowBalloonStartup);
 
         // 调用方可以在 Save 后继续修改对象；磁盘上是保存时的快照。
         settings.Port = 49111;
@@ -345,35 +399,104 @@ internal static class SettingsTests
         Directory.CreateDirectory(dataDir);
         var settingsPath = Path.Combine(dataDir, "settings.json");
         var token = "0123456789abcdef0123456789abcdef";
+        string[] keys =
+        {
+            "showBalloonNotifications",
+            "showBalloonSendStatus",
+            "showBalloonActions",
+            "showBalloonWarnings",
+            "showBalloonErrors",
+            "showBalloonStartup",
+        };
 
-        // 旧版 settings.json 没有该字段：默认开启，并补写进文件。
+        // 旧版 settings.json 没有这些字段：总开关与五个分类全部默认开启，并补写进文件。
         File.WriteAllText(settingsPath, $"{{\"port\":47831,\"token\":\"{token}\"}}", new UTF8Encoding(false));
         var store = new SettingsStore(dataDir);
         var loaded = store.LoadOrCreate();
         Assert.Empty(loaded.Warnings);
         Assert.True(loaded.Settings.ShowBalloonNotifications);
+        Assert.True(loaded.Settings.ShowBalloonSendStatus);
+        Assert.True(loaded.Settings.ShowBalloonActions);
+        Assert.True(loaded.Settings.ShowBalloonWarnings);
+        Assert.True(loaded.Settings.ShowBalloonErrors);
+        Assert.True(loaded.Settings.ShowBalloonStartup);
         using (var doc = JsonDocument.Parse(File.ReadAllText(settingsPath, Encoding.UTF8)))
         {
-            Assert.True(doc.RootElement.GetProperty("showBalloonNotifications").GetBoolean());
+            foreach (var key in keys)
+            {
+                Assert.True(doc.RootElement.GetProperty(key).GetBoolean(), $"{key} 旧文件补全后应为 true。");
+            }
         }
 
-        // 关闭后落盘，重新加载仍为关闭；Clone 也保留该值。
+        // 总开关与分类开关各自独立保存；Clone 完整保留。
         var updated = loaded.Settings.Clone();
         updated.ShowBalloonNotifications = false;
-        Assert.False(updated.Clone().ShowBalloonNotifications);
+        updated.ShowBalloonSendStatus = false;
+        updated.ShowBalloonActions = false;
+        updated.ShowBalloonWarnings = false;
+        updated.ShowBalloonErrors = false;
+        updated.ShowBalloonStartup = false;
+        var cloned = updated.Clone();
+        Assert.False(cloned.ShowBalloonNotifications);
+        Assert.False(cloned.ShowBalloonSendStatus);
+        Assert.False(cloned.ShowBalloonActions);
+        Assert.False(cloned.ShowBalloonWarnings);
+        Assert.False(cloned.ShowBalloonErrors);
+        Assert.False(cloned.ShowBalloonStartup);
         Assert.True(store.Save(updated, out var error), error ?? "Save 应成功。");
         var reloaded = store.LoadOrCreate();
         Assert.Empty(reloaded.Warnings);
         Assert.False(reloaded.Settings.ShowBalloonNotifications);
+        Assert.False(reloaded.Settings.ShowBalloonSendStatus);
+        Assert.False(reloaded.Settings.ShowBalloonActions);
+        Assert.False(reloaded.Settings.ShowBalloonWarnings);
+        Assert.False(reloaded.Settings.ShowBalloonErrors);
+        Assert.False(reloaded.Settings.ShowBalloonStartup);
 
-        // 非法类型：给出警告并回退默认 true，不崩溃。
-        File.WriteAllText(settingsPath, $"{{\"port\":47831,\"token\":\"{token}\",\"showBalloonNotifications\":\"off\"}}", new UTF8Encoding(false));
+        // 门控：总开关关闭时全部禁用；总开关开启时只按各自分类开关控制。
+        foreach (var category in Enum.GetValues<BridgeBalloonCategory>())
+        {
+            Assert.False(reloaded.Settings.IsBalloonCategoryEnabled(category), "总开关关闭时任何分类都不应弹窗。");
+        }
+
+        var gate = reloaded.Settings.Clone();
+        gate.ShowBalloonNotifications = true;
+        gate.ShowBalloonSendStatus = false;
+        gate.ShowBalloonActions = true;
+        gate.ShowBalloonWarnings = false;
+        gate.ShowBalloonErrors = true;
+        gate.ShowBalloonStartup = false;
+        Assert.False(gate.IsBalloonCategoryEnabled(BridgeBalloonCategory.SendStatus));
+        Assert.True(gate.IsBalloonCategoryEnabled(BridgeBalloonCategory.Action));
+        Assert.False(gate.IsBalloonCategoryEnabled(BridgeBalloonCategory.Warning));
+        Assert.True(gate.IsBalloonCategoryEnabled(BridgeBalloonCategory.Error));
+        Assert.False(gate.IsBalloonCategoryEnabled(BridgeBalloonCategory.Startup));
+        gate.ShowBalloonNotifications = false;
+        Assert.False(gate.IsBalloonCategoryEnabled(BridgeBalloonCategory.Action), "再次关闭总开关后，已开启的分类也应停用。");
+
+        // 非法类型：逐个给出警告并回退默认 true，不崩溃；修复后写回文件。
+        File.WriteAllText(
+            settingsPath,
+            $"{{\"port\":47831,\"token\":\"{token}\",\"showBalloonNotifications\":\"off\",\"showBalloonSendStatus\":\"yes\",\"showBalloonActions\":1,\"showBalloonWarnings\":null,\"showBalloonErrors\":[],\"showBalloonStartup\":\"no\"}}",
+            new UTF8Encoding(false));
         var repaired = store.LoadOrCreate();
         Assert.True(repaired.Settings.ShowBalloonNotifications);
-        Assert.Contains("showBalloonNotifications", string.Join(" ", repaired.Warnings));
+        Assert.True(repaired.Settings.ShowBalloonSendStatus);
+        Assert.True(repaired.Settings.ShowBalloonActions);
+        Assert.True(repaired.Settings.ShowBalloonWarnings);
+        Assert.True(repaired.Settings.ShowBalloonErrors);
+        Assert.True(repaired.Settings.ShowBalloonStartup);
+        var warningText = string.Join(" ", repaired.Warnings);
+        foreach (var key in keys)
+        {
+            Assert.Contains(key, warningText);
+        }
         using (var doc = JsonDocument.Parse(File.ReadAllText(settingsPath, Encoding.UTF8)))
         {
-            Assert.True(doc.RootElement.GetProperty("showBalloonNotifications").GetBoolean());
+            foreach (var key in keys)
+            {
+                Assert.True(doc.RootElement.GetProperty(key).GetBoolean(), $"{key} 非法值修复后应为 true。");
+            }
         }
     }
 

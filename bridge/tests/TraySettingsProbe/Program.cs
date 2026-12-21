@@ -1,10 +1,11 @@
 using System.Drawing.Imaging;
 using System.Reflection;
 using System.Windows.Forms;
+using FushiStudyBridge.Core;
 
 namespace TraySettingsProbe;
 
-/// <summary>开发期探针：用反射打开真实的 TraySettingsDialog，验证复选框/取值并离屏截图。</summary>
+/// <summary>开发期探针：用反射打开真实的“弹窗设置”窗口，验证总开关/分类开关并离屏截图。</summary>
 internal static class Program
 {
     [STAThread]
@@ -18,10 +19,28 @@ internal static class Program
         var ctor = type.GetConstructor(
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
             binder: null,
-            types: new[] { typeof(bool) },
+            types: new[] { typeof(BridgeSettings) },
             modifiers: null)!;
-        using var form = (Form)ctor.Invoke(new object[] { true });
-        var valueProperty = type.GetProperty("ShowBalloonNotificationsValue", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
+        using var form = (Form)ctor.Invoke(new object[] { new BridgeSettings() });
+        string[] names =
+        {
+            "ShowBalloonNotificationsValue",
+            "ShowBalloonSendStatusValue",
+            "ShowBalloonActionsValue",
+            "ShowBalloonWarningsValue",
+            "ShowBalloonErrorsValue",
+            "ShowBalloonStartupValue",
+        };
+        var valueProperties = names.Select(name => type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!).ToArray();
+        string[] checkNames =
+        {
+            "showBalloonNotificationsCheck",
+            "showBalloonSendStatusCheck",
+            "showBalloonActionsCheck",
+            "showBalloonWarningsCheck",
+            "showBalloonErrorsCheck",
+            "showBalloonStartupCheck",
+        };
 
         form.Shown += (_, _) =>
         {
@@ -29,15 +48,16 @@ internal static class Program
             {
                 try
                 {
-                    var checks = form.Controls.Find("showBalloonNotificationsCheck", true);
-                    if (checks.Length != 1 || checks[0] is not CheckBox check)
+                    var checks = checkNames.Select(name => form.Controls.Find(name, true).OfType<CheckBox>().SingleOrDefault()).ToArray();
+                    if (checks.Any(c => c == null))
                     {
-                        Console.WriteLine("checkbox-missing");
+                        Console.WriteLine("toggle-missing");
                         form.Close();
                         return;
                     }
 
-                    Console.WriteLine($"shown title={form.Text} client={form.ClientSize.Width}x{form.ClientSize.Height} initialCheck={check.Checked} initialValue={valueProperty.GetValue(form)}");
+                    var initialValues = valueProperties.Select(p => p.GetValue(form)).Cast<bool>().ToArray();
+                    Console.WriteLine($"shown title={form.Text} client={form.ClientSize.Width}x{form.ClientSize.Height} master={checks[0]!.Checked} categories={string.Join(",", checks.Skip(1).Select(c => c!.Checked))} values={string.Join(",", initialValues)}");
                     using (var bitmap = new Bitmap(form.Width, form.Height))
                     {
                         form.DrawToBitmap(bitmap, new Rectangle(0, 0, bitmap.Width, bitmap.Height));
@@ -46,10 +66,19 @@ internal static class Program
                         Console.WriteLine("screenshot=" + path);
                     }
 
-                    check.Checked = true;
-                    Console.WriteLine($"value-after-on={valueProperty.GetValue(form)}");
-                    check.Checked = false;
-                    Console.WriteLine($"value-after-off={valueProperty.GetValue(form)}");
+                    // 总开关关闭：分类开关即时禁用但保留各自勾选状态；重新开启后恢复可用。
+                    checks[0]!.Checked = false;
+                    Console.WriteLine($"master-off value={valueProperties[0].GetValue(form)} categoriesEnabled={string.Join(",", checks.Skip(1).Select(c => c!.Enabled))} categoriesValues={string.Join(",", valueProperties.Skip(1).Select(p => p.GetValue(form)))}");
+                    checks[0]!.Checked = true;
+                    Console.WriteLine($"master-on categoriesEnabled={string.Join(",", checks.Skip(1).Select(c => c!.Enabled))}");
+
+                    // 分类开关独立切换，不影响总开关与其它分类。
+                    checks[3]!.Checked = false; // 提醒与警告
+                    checks[5]!.Checked = false; // 启动提示
+                    Console.WriteLine($"toggled values={string.Join(",", valueProperties.Select(p => p.GetValue(form)))}");
+                    checks[3]!.Checked = true;
+                    checks[5]!.Checked = true;
+                    Console.WriteLine($"restored values={string.Join(",", valueProperties.Select(p => p.GetValue(form)))}");
                 }
                 catch (Exception ex)
                 {
@@ -60,11 +89,20 @@ internal static class Program
             }));
         };
 
-        // 以 false 再构造一次，确认初始值来自参数而不是写死（无需显示）。
-        using (var offForm = (Form)ctor.Invoke(new object[] { false }))
+        // 以混合值再构造一次，确认初始值来自设置快照而不是写死。
+        var offSettings = new BridgeSettings
         {
-            var check = offForm.Controls.Find("showBalloonNotificationsCheck", true).SingleOrDefault() as CheckBox;
-            Console.WriteLine($"initial-false={check != null && !check.Checked && !(bool)valueProperty.GetValue(offForm)!}");
+            ShowBalloonNotifications = false,
+            ShowBalloonSendStatus = true,
+            ShowBalloonActions = false,
+            ShowBalloonWarnings = true,
+            ShowBalloonErrors = false,
+            ShowBalloonStartup = true,
+        };
+        using (var offForm = (Form)ctor.Invoke(new object[] { offSettings }))
+        {
+            var checks = checkNames.Select(name => offForm.Controls.Find(name, true).OfType<CheckBox>().SingleOrDefault()).ToArray();
+            Console.WriteLine($"initial-snapshot master={checks[0]?.Checked} categories={string.Join(",", checks.Skip(1).Select(c => c?.Checked))} values={string.Join(",", valueProperties.Select(p => p.GetValue(offForm)))}");
         }
 
         Application.Run(form);

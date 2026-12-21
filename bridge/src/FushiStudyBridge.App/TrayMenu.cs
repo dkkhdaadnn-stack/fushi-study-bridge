@@ -194,9 +194,9 @@ internal sealed class TrayMenu : Form
         AddSeparator(ref y);
         AddRow(ref y, "复制配对地址", 0xE71B, copyPair);
         AddRow(ref y, "重新加载设置", 0xE72C, reload);
-        AddRow(ref y, "自定义提示词…", 0xE70F, promptEditor);
-        AddRow(ref y, "自定义快捷键…", 0xE765, hotkeyEditor);
-        AddRow(ref y, "托盘设置…", 0xE713, traySettings);
+        AddRow(ref y, "自定义提示词", 0xE70F, promptEditor);
+        AddRow(ref y, "自定义快捷键", 0xE765, hotkeyEditor);
+        AddRow(ref y, "弹窗设置", 0xE713, traySettings);
         AddSeparator(ref y);
         AddRow(ref y, "退出", 0xE7E8, exit, isDanger: true);
 

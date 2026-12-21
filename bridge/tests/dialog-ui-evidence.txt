@@ -1,4 +1,4 @@
-Fushi Study Bridge 0.4.0 — secondary dialog UI evidence (2026-12-21)
+Fushi Study Bridge 0.4.1 — secondary dialog UI evidence (2026-12-21)
 ====================================================================
 
 A. PromptEditorDialog (real dialog via reflection; 96 dpi)
@@ -27,15 +27,30 @@ C. HotkeyInputProbe (Win32 key messages through the dialog's real key pipeline)
   default single-modifier/editing-key probe: SUMMARY failed=0/17
   --cmdkey probe: CMDKEY SUMMARY failed=0/16; modifier-only then K -> Ctrl+K
 
-D. PerMonitorV2 high-DPI render (dpi=120, i.e. 125% scaling; AutoScaleDimensions=96x96, AutoScaleMode=Dpi)
-  PromptEditorDialog:    form 1293x997  client 1275x950   (title row, footer counts and buttons fit)
-  HotkeyEditorDialog:    form 1168x837  client 1150x790   (cards, full tips, live status and footer fit)
-  TraySettingsDialog:    form 893x559    client 875x512    (toggle, description, info strip and footer fit)
-  All three were rendered with DrawToBitmap and visually checked: no clipped cards, overlays or
-  overlapping footer; custom scrollbar, pill switch, rounded inputs and focus ring scale with DeviceDpi.
+D. Popup settings dialog (TraySettingsDialog; renamed “弹窗设置” + granular category toggles)
+  TraySettingsProbe (96 dpi): client=900x669 after content-fit; master + 5 category toggles all on in preview.
+  master off -> categories disabled, checked values preserved; master on -> re-enabled; category toggles independent.
+  Full probe output and three-round real save integration: tests/tray-settings-evidence.txt.
 
-E. Tray menu preview regeneration
-  TrayMenuProbe: size=440x488 scale=1.25; all three menu states regenerated (version 0.4.0).
+E. PerMonitorV2 high-DPI render (dpi=120, i.e. 125% scaling; AutoScaleDimensions=96x96, AutoScaleMode=Dpi)
+  PromptEditorDialog:    form 1293x997  client 1275x950
+  HotkeyEditorDialog:    form 1168x837  client 1150x790
+  TraySettingsDialog:    form 1143x762  client 1125x715   (content-fit height; category tiles wrap cleanly)
+  All three were rendered with DrawToBitmap and visually checked: no clipped cards, overlays or
+  overlapping footer; custom scrollbar, pill switches, rounded inputs and focus ring scale with DeviceDpi.
+
+F. Window frame (native DWM border suppression)
+  Before 0.4.1 the native Windows 11 1px DWM border showed as a thin dark line on the top/left (and
+  right/bottom) edge of the 二级窗口. DialogUi.ApplyWindowChrome now calls DwmSetWindowAttribute with
+  DWMWA_WINDOW_CORNER_PREFERENCE=DWMWCP_ROUND and DWMWA_BORDER_COLOR=DWMWA_COLOR_NONE on HandleCreated/Shown
+  (older Windows ignores the attribute and keeps its default frame).
+  Verified on the real desktop window at 125% via computer-use window capture (actual CUA screenshot):
+  “弹窗设置” outer bounds 1127x754, rounded corners and native title bar preserved, no dark 1px frame
+  on any edge. Standard Windows shadow and native close button remain.
+
+G. Tray menu labels (TrayMenuProbe, 1.25 scale, 440x488)
+  Rows now read: 自定义提示词 / 自定义快捷键 / 弹窗设置 (ellipses removed; version v0.4.1).
+  Screenshots regenerated: bridge/tests/TrayMenuProbe/tray-menu-preview*.png.
 
 Notes:
 - Probes load the real published App assembly through reflection, use the real controls and event
@@ -44,5 +59,4 @@ Notes:
   bridge/tests/HotkeyDialogProbe/hotkey-dialog-preview.png,
   bridge/tests/TraySettingsProbe/tray-settings-preview.png,
   bridge/tests/TrayMenuProbe/tray-menu-preview*.png.
-- High-DPI renders were temporary QA artifacts and are not committed; sizes above come from the
-  temporary PerMonitorV2 harness log.
+- High-DPI renders and the CUA window capture were temporary QA observations and are not committed.
