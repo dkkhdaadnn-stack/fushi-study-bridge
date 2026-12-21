@@ -514,7 +514,7 @@ node scripts\version.mjs check
 - 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；脚本需要 Fushi 正在播放带字幕的视频。
 - 0.4.3 固定集成测试：**5 passed / 0 failed**（约 12 秒）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **26/26**；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
 - 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；弹窗设置保存往返与门控已固化进固定集成测试。
-- CI：`.github/workflows/ci.yml` 在 `windows-latest` 运行 `bridge` 与 `extension` 两个任务；前者执行版本检查、构建、核心测试、publish、固定集成测试与联合端到端，后者执行扩展语法/单元/契约测试、打包、zip 逐文件校验与解压后的完整隔离 Edge 套件。最新运行记录见 `tests/integration-evidence.txt`。
+- CI：`.github/workflows/ci.yml` 在 `windows-latest` 运行 `bridge` 与 `extension` 两个任务；前者执行版本检查、构建、核心测试、publish、固定集成测试与联合端到端，后者执行扩展语法/单元/契约测试、打包、zip 逐文件校验与解压后的完整隔离 Edge 套件。已实测通过（run `50729790762`，head `f87cb121`；bridge job `156540799606`、extension job `156540799312` 全绿），记录见 `tests/integration-evidence.txt` D 节。
 
 ### 13.3 覆盖范围（96 用例）
 

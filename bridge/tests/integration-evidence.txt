@@ -62,11 +62,24 @@ C. 版本检查
    （本版 0.4.2 -> 0.4.3 由 node scripts/version.mjs set 批量更新 26 个文件 63 处；
     CHANGELOG、bridge/README.md、历史证据与 SHA256SUMS 人工维护。）
 
-D. GitHub Actions CI
+D. GitHub Actions CI — 已实测通过
    workflow：.github/workflows/ci.yml（push main / pull_request / workflow_dispatch）
    - bridge 任务：版本检查 → dotnet build → 96 项核心测试 → publish → 5 项固定集成测试 → 联合端到端
    - extension 任务：语法 25/25 → 单元/契约 85/85 → 打包 → 解压逐文件 SHA-256 比对 → 解压包内完整 26 项隔离 Edge 套件
-   最新运行记录：见 https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/workflows/ci.yml
-   （首次运行结果与后续运行会在该页面显示；本文件在每次发布时人工更新。）
+   首次运行 50729476308 暴露 CI 的 Node 20 在 Windows 无内建 WebSocket 且 --test glob 未展开；
+   workflow 两个 setup-node 改为 Node 24 后重跑通过。
+   通过运行：https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/runs/50729790762
+   head = f87cb1214631b4b11bb858a5a44cad74bd9773eb
+   - bridge job id 156540799606 — success：
+       Version consistency: OK version 0.4.3 is consistent across code, config, tests and current docs.
+       Core tests: RESULT: 94 passed, 0 failed, 2 skipped (total selected 96)
+       Integration tests: RESULT: 5 passed, 0 failed (5 tests, 12.7s)
+       Joint end-to-end: JOINT E2E PASSED: 13 checks
+   - extension job id 156540799312 — success：
+       Syntax: 25/25 JavaScript files passed node --check.
+       Unit/contract: tests 85 / pass 85 / fail 0
+       package verified: 46 files match source
+       Extracted-package Edge suite: 26 passed, 0 failed, 0 skipped.
+   运行页：https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/workflows/ci.yml
 
 说明：本文件仅含合成字幕/测试图像/临时隔离路径与版本哈希，不含真实用户字幕、token 或账号信息。

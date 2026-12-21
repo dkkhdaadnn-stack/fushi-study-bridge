@@ -15,7 +15,7 @@
 
 - 新增 `bridge/tests/FushiStudyBridge.IntegrationTests`（零第三方依赖，5 项）：`version-compare` 版本比较；`icon-assets` 逐像素检查 16/32/48/128/1024 扩展图标与 `TrayIconFactory.RenderBitmap` 同源；`version-mismatch-ui` 用真实助手 + 真实 WebSocket 服务验证旧/同/新版本下的状态行、tooltip、WARN 次数（1→1→1→2）；`popup-settings-save` 三轮真实对话框保存与主/分类联动；`category-gates` 用发布 exe + `FakeFushiCli` + `WM_HOTKEY` 验证关闭发送结果/提醒与警告/失败与错误/总开关时的跳过日志与实际行为。
 - 新增 `scripts/version.mjs`：`check` 校验代码、配置、测试与当前文档的版本引用一致（CI 强制执行）；`set x.y.z` 批量更新当前版本号，CHANGELOG/证据/README 历史引用人工核对。
-- 新增 `.github/workflows/ci.yml`：`bridge` 任务运行版本检查、Release 构建、96 项核心测试、publish、5 项固定集成测试、联合端到端；`extension` 任务运行语法/单元/契约测试、打包、zip 与源码逐文件 SHA-256 校验，并在解压后的包内运行完整隔离 Edge 套件。
+- 新增 `.github/workflows/ci.yml`：`bridge` 任务运行版本检查、Release 构建、96 项核心测试、publish、5 项固定集成测试、联合端到端；`extension` 任务运行语法/单元/契约测试、打包、zip 与源码逐文件 SHA-256 校验，并在解压后的包内运行完整隔离 Edge 套件。首次运行暴露 CI 默认 Node 20 在 Windows 无内建 WebSocket/`--test` glob 不展开，两个任务改用 Node 24 后通过：run `50729790762`（head `f87cb121`）两任务全绿，记录见 `bridge/tests/integration-evidence.txt` D 节。
 - 本次环境稳定性修复：`TrayMenuProbe` 跟进 `SetConnectionState` 新签名并新增 `tray-menu-preview-version-mismatch.png`；`TrayMenu` / 托盘图标的 0.4.2 外观不变。
 
 ### 验证
