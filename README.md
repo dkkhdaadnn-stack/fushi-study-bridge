@@ -20,6 +20,7 @@ Windows 托盘助手 + Edge 浏览器扩展。只读 Fushi、只在本机通信�
 - **提示词自己定**：托盘菜单「自定义提示词」里可以改模板，并用示例字幕实时预览。
 - **快捷键自己定**：可直接录制组合键；`Ctrl+Z` 这类编辑快捷键也可以。
 - **三个窗口一套清爽界面**：自定义提示词、自定义快捷键、弹窗设置都使用圆角卡片、品牌横幅和清晰的保存/提示状态；提示词为空时就地提醒，长文本可拖动细滚动条或滚轮查看，高 DPI 下布局完整；窗口四周不再有细细的边框线。
+- **图标统一**：浏览器扩展的弹窗、设置页和工具栏图标，与托盘助手、对话框标题栏共用同一枚「深蓝圆底 + 金环 + 白色 F」徽标；由助手同一套绘制代码导出，不再使用早期的蓝紫上传箭头方块图标。
 - **通知可以关，也能按类型细化**：托盘菜单「弹窗设置」里有总开关，以及「发送结果」「操作成功提示」「提醒与警告」「失败与错误」「启动提示」五个分类开关；保存后立即生效。关闭某类只跳过该类右下角气泡，实际发送/复制、日志与配对不受影响。这些设置只待在托盘助手里，不放进浏览器扩展。
 - **不掉链子**：扩展没连上时，完整提示词会自动复制到剪贴板，可手动粘贴。
 - **安静、本地**：没有遥测，没有后台轮询；不读 Cookie / 密码，不绕过登录或验证码。
@@ -30,15 +31,17 @@ Windows 托盘助手 + Edge 浏览器扩展。只读 Fushi、只在本机通信�
 
 ![弹窗设置（总开关 + 按通知类型开关）](bridge/tests/TraySettingsProbe/tray-settings-preview.png)
 
+![浏览器扩展弹窗（与托盘统一的 F 徽标）](extension/tests/browser/artifacts/popup-connected.png)
+
 ## 下载
 
 从 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/latest) 下载：
 
 | 文件 | 说明 |
 |---|---|
-| **`fushi-study-bridge-v0.4.1.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
+| **`fushi-study-bridge-v0.4.2.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
 | `FushiStudyBridge.exe` | 只想要托盘助手：.NET 6 自包含单文件（Windows x64，约 131 MiB，无需另装 .NET） |
-| `fushi-study-bridge-extension-v0.4.1.zip` | 只要 Edge 扩展 |
+| `fushi-study-bridge-extension-v0.4.2.zip` | 只要 Edge 扩展 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
 
 > 托盘助手 exe 超过 GitHub 普通仓库 100 MiB 的单文件上限，所以只放在 Release 附件里；仓库里是源码、文档和测试。

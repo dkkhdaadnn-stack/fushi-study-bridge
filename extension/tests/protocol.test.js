@@ -9,7 +9,7 @@ const ID = '11111111-2222-4333-8444-555555555555';
 const TEXT = '  请结合上一句，解释「浮世」在这里的含义。\n\n要求：\n- 用中文\n- 不超过 100 字  ';
 
 test('parseIncoming accepts any JSON object with a string type; unknown types are allowed through', () => {
-  const ok = P.parseIncoming(JSON.stringify({ type: 'ready', server: 'FushiStudyBridge', version: '0.4.1' }));
+  const ok = P.parseIncoming(JSON.stringify({ type: 'ready', server: 'FushiStudyBridge', version: '0.4.2' }));
   assert.equal(ok.ok, true);
   assert.equal(ok.message.type, 'ready');
 
@@ -40,7 +40,7 @@ test('parseIncoming rejects malformed or non-object frames', () => {
 });
 
 test('buildHello / buildPing / buildAck match the protocol contract exactly', () => {
-  assert.deepEqual(P.buildHello(), { type: 'hello', version: '0.4.1' });
+  assert.deepEqual(P.buildHello(), { type: 'hello', version: '0.4.2' });
   assert.deepEqual(P.buildHello('9.9.9'), { type: 'hello', version: '9.9.9' });
   assert.deepEqual(P.buildPing(), { type: 'ping' });
   assert.deepEqual(P.buildAck(ID), { type: 'ack', id: ID, kind: 'accepted' });

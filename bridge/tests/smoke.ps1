@@ -1,4 +1,4 @@
-﻿# Fushi Study Bridge — published-exe smoke test (Windows PowerShell 5.1+)
+# Fushi Study Bridge — published-exe smoke test (Windows PowerShell 5.1+)
 # 启动 publish\FushiStudyBridge.exe（隔离 --data-dir、临时端口、不常用的热键），
 # 通过向应用自己的隐藏热键窗口 PostMessage(WM_HOTKEY) 触发同一条热键路径，
 # 验证：首次生成设置 → 真实 fushi_cli 只读读取 → 剪贴板回退 → WebSocket 配对 → prompt 投递 → result 通知。
@@ -183,7 +183,7 @@ try {
     $ready = Receive-WsText $ws
     $readyObj = $ready | ConvertFrom-Json
     if ($readyObj.type -ne 'ready' -or $readyObj.server -ne 'FushiStudyBridge') { throw "ready 消息异常：$ready" }
-    Send-WsText $ws '{"type":"hello","version":"0.4.1"}'
+    Send-WsText $ws '{"type":"hello","version":"0.4.2"}'
     Wait-LogContains $logPath '扩展已连接' 8
     Send-WsText $ws '{"type":"ping"}'
     $pong = Receive-WsText $ws

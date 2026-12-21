@@ -81,8 +81,8 @@ body {
 
 .brand-icon {
   flex: none;
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(67, 56, 202, 0.25);
+  border-radius: 50%;
+  box-shadow: 0 4px 10px rgba(37, 78, 126, 0.3);
 }
 
 .brand-text { min-width: 0; }

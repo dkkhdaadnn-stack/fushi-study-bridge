@@ -1,6 +1,6 @@
 # Fushi Study Bridge — 本地通信协议
 
-版本：0.4.1  
+版本：0.4.2  
 传输：WebSocket（仅监听 `127.0.0.1`，不监听对外网卡）
 
 ## 端点
@@ -27,7 +27,7 @@ ws://127.0.0.1:47831/ws?token=<token>
 WebSocket 握手通过后立即发送：
 
 ```json
-{"type":"ready","server":"FushiStudyBridge","version":"0.4.1"}
+{"type":"ready","server":"FushiStudyBridge","version":"0.4.2"}
 ```
 
 #### `prompt`
@@ -68,7 +68,7 @@ WebSocket 握手通过后立即发送：
 连接打开后立即发送：
 
 ```json
-{"type":"hello","version":"0.4.1"}
+{"type":"hello","version":"0.4.2"}
 ```
 
 #### `ping`
@@ -159,4 +159,4 @@ DeepSeek 标签页中的 content script 已接收该任务：
 缺少任一字段时按 `true` 处理并自动补写；非布尔值按默认 `true` 处理并逐字段给出警告。这些字段只存在于
 托盘助手，不进入扩展存储，也不通过 WebSocket 传输。
 
-> 兼容性：0.2.0 的扩展曾通过 `set-notifications` 消息同步总开关；0.3.0 起助手不再处理此消息，按“未知 `type` 忽略”。0.4.1 起新增五个分类字段，旧配置缺省全部开启；升级后通知开关只以弹窗设置中的值为准。
+> 兼容性：0.2.0 的扩展曾通过 `set-notifications` 消息同步总开关；0.3.0 起助手不再处理此消息，按“未知 `type` 忽略”。0.4.2 起新增五个分类字段，旧配置缺省全部开启；升级后通知开关只以弹窗设置中的值为准。

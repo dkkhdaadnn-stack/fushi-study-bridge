@@ -71,8 +71,8 @@ code {
 
 .hero-icon {
   flex: none;
-  border-radius: 15px;
-  box-shadow: 0 10px 24px rgba(67, 56, 202, 0.24);
+  border-radius: 50%;
+  box-shadow: 0 10px 24px rgba(37, 78, 126, 0.26);
 }
 
 .eyebrow {

@@ -2,6 +2,23 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.4.2] - 2026-12-21
+
+### 浏览器扩展图标与托盘助手统一
+
+- 浏览器扩展的弹窗头部、设置页、工具栏按钮与扩展管理页图标，从早期的“蓝紫圆角方块 + 白色上传箭头”改为与托盘助手同一枚 **F 徽标**：深蓝圆底（`#254E7E`）、金色圆环（`#F5D778`）、`Segoe UI Bold` 白色 `F`，透明背景圆形。
+- `TrayIconFactory` 抽出公开的 `RenderBitmap(int size)`（16–1024）：透明背景上按同一套比例绘制；托盘 `Create(size)` 仍用该位图转 `Icon`，外观不变。
+- 新增 `bridge/tests/TrayIconExportProbe`：通过反射调用同一 `RenderBitmap`，导出 `extension/assets/icons/icon16.png`、`icon32.png`、`icon48.png`、`icon128.png` 与 `icon-1024.png`；移除旧的 `extension/tools/generate-icons.py`（会重新生成旧图标的脚本）。扩展 `manifest.json` 的 `icons`（16/32/48/128）与 `action.default_icon`（16/32/48）指向同一套 PNG。
+- 扩展 `popup.css` 的 `.brand-icon` 与 `options.css` 的 `.hero-icon` 改为 `border-radius: 50%` + 深蓝阴影，配合圆形图标不露出方形阴影角。弹窗 40×40、设置页 56×56 的徽标与托盘菜单/对话框标题栏一致。
+- 扩展功能、协议、设置与权限不变；通知分类设置仍只属于托盘助手，扩展只更新版本号、图标与截图产物。
+
+### 验证
+
+- 托盘助手：Release 构建 0 warning / 0 error；非 LIVE 测试 **94 passed + 2 skipped**（共 96 项，LIVE 需 Fushi 正在播放视频，本次环境未播放）；联合端到端 **13/13** 通过（0.4.2 exe + 0.4.2 扩展 + 本地 mock DeepSeek）。
+- 扩展：`node tests/check-syntax.mjs` **25/25**；单元/契约/静态 **83/83**（含 manifest 图标尺寸与 `default_icon` 映射校验）；隔离 Edge 浏览器 **25/25**；重新生成的 `popup-connected.png`、`popup-after-send.png`、`popup-error.png`、`options-connected.png` 已确认显示新徽标。
+- 打包：v0.4.2 扩展 zip **44 个条目**（已移除旧 `generate-icons.py`），解压逐文件 SHA-256 比对 0 缺失 / 0 不一致；解压目录 `browser/run.mjs --fast` **24/24** 通过。图标导出尺寸/哈希与像素检查见 `bridge/tests/icon-evidence.txt`。
+- 发布物：exe `137,084,023` 字节，SHA-256 `a60b8ba466f8ca7e347926b80908fcfb5a0c8726e3c6bb2b8bf07f6914b55168`；扩展 zip `659,894` 字节，SHA-256 `345e6cb31a9c0f1ac4124e3a756f8a749c6fad93680e69c261f31b0efc06446f`；完整包与校验和见 Release 附件。
+
 ## [0.4.1] - 2026-12-21
 
 ### 菜单文案与窗口边框
@@ -163,7 +180,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.2
 [0.4.1]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.1
 [0.4.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.3.0
