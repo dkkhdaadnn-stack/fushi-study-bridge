@@ -1,5 +1,6 @@
 using System.Drawing.Imaging;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using FushiStudyBridge.Core;
 
@@ -8,6 +9,9 @@ namespace PromptDialogProbe;
 /// <summary>开发期探针：直接用反射打开真实的 PromptEditorDialog，便于截图/人工检查。</summary>
 internal static class Program
 {
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
     [STAThread]
     private static void Main()
     {
@@ -61,7 +65,44 @@ internal static class Program
                     Console.WriteLine("screenshot-failed=" + ex.Message);
                 }
 
+                // 自绘细滚动条：滚轮与点击轨道都应滚动多行文本框。
+                var templateBox = form.Controls.Find("promptTemplateBox", true)[0];
+                var firstBefore = (int)SendMessage(templateBox.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero);
+                SendMessage(templateBox.Handle, 0x020A, new IntPtr(unchecked((int)0xFF880000)), IntPtr.Zero);
+                Application.DoEvents();
+                var firstAfterWheel = (int)SendMessage(templateBox.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero);
+                Console.WriteLine($"scroll-wheel type={templateBox.GetType().Name} first={firstBefore}->{firstAfterWheel} ok={firstAfterWheel > firstBefore}");
+
+                var shell = form.Controls.Find("promptTemplateShell", true)[0];
+                var scrollBar = shell.Controls.Find("dialogScrollBar", true)[0];
+                var clickPoint = new IntPtr((Math.Max(1, scrollBar.Height - 6) << 16) | (scrollBar.Width / 2));
+                SendMessage(scrollBar.Handle, 0x0201, new IntPtr(1), clickPoint);
+                SendMessage(scrollBar.Handle, 0x0202, IntPtr.Zero, clickPoint);
+                Application.DoEvents();
+                var firstAfterTrack = (int)SendMessage(templateBox.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero);
+                Console.WriteLine($"scroll-track first={firstAfterWheel}->{firstAfterTrack} ok={firstAfterTrack >= firstAfterWheel}");
+
+                var dragMidPoint = new IntPtr(((scrollBar.Height / 2) << 16) | (scrollBar.Width / 2));
+                SendMessage(scrollBar.Handle, 0x0201, new IntPtr(1), clickPoint);
+                SendMessage(scrollBar.Handle, 0x0200, new IntPtr(1), dragMidPoint);
+                SendMessage(scrollBar.Handle, 0x0202, IntPtr.Zero, dragMidPoint);
+                Application.DoEvents();
+                var firstAfterDrag = (int)SendMessage(templateBox.Handle, 0x00CE, IntPtr.Zero, IntPtr.Zero);
+                Console.WriteLine($"scroll-drag first={firstAfterTrack}->{firstAfterDrag} ok={firstAfterDrag < firstAfterTrack && firstAfterDrag >= 0}");
+
+                // 空白模板就地提示并保持对话框打开；恢复默认模板后提示复位。
                 var saveButton = form.Controls.Find("savePromptButton", true);
+                var help = form.Controls.Find("promptHelpLabel", true)[0] as Label;
+                var resetButton = form.Controls.Find("resetPromptButton", true)[0] as Button;
+                templateBox.Text = "   ";
+                Application.DoEvents();
+                (saveButton[0] as Button)?.PerformClick();
+                Application.DoEvents();
+                Console.WriteLine($"blank-validation kept-open={!form.IsDisposed && form.DialogResult != DialogResult.OK} error={help?.Text.Contains("不能为空") == true}");
+                resetButton?.PerformClick();
+                Application.DoEvents();
+                Console.WriteLine($"reset-restored={templateBox.Text.Contains("{{cue}}")} help-reset={help?.Text.StartsWith("其他文字原样发送") == true}");
+
                 if (saveButton.Length == 1 && saveButton[0] is Button button)
                 {
                     var templateValue = form.GetType().GetProperty("PromptTemplateValue")!.GetValue(form) as string;

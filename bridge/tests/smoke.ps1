@@ -183,7 +183,7 @@ try {
     $ready = Receive-WsText $ws
     $readyObj = $ready | ConvertFrom-Json
     if ($readyObj.type -ne 'ready' -or $readyObj.server -ne 'FushiStudyBridge') { throw "ready 消息异常：$ready" }
-    Send-WsText $ws '{"type":"hello","version":"0.3.0"}'
+    Send-WsText $ws '{"type":"hello","version":"0.4.0"}'
     Wait-LogContains $logPath '扩展已连接' 8
     Send-WsText $ws '{"type":"ping"}'
     $pong = Receive-WsText $ws

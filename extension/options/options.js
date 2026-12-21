@@ -4,7 +4,7 @@
 
   var C = globalThis.FushiCore || {};
   var MSG = C.MSG || {};
-  var VERSION = C.VERSION || '0.3.0';
+  var VERSION = C.VERSION || '0.4.0';
   var STORAGE_KEYS = C.STORAGE_KEYS || { bridgeUrl: 'bridgeUrl', settings: 'fsbSettings', publicState: 'fsbPublicState' };
   var parseBridgeUrl = C.parseBridgeUrl || function () { return { ok: false, error: '内部错误：URL 校验模块未加载。' }; };
   var connectionLabel = C.connectionLabel || function (s) { return s || '未知状态'; };

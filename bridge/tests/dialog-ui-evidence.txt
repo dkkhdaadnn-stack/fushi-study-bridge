@@ -1,0 +1,48 @@
+Fushi Study Bridge 0.4.0 — secondary dialog UI evidence (2026-12-21)
+====================================================================
+
+A. PromptEditorDialog (real dialog via reflection; 96 dpi)
+  shown title=Fushi Study Bridge templateBoxes=1 extraBoxes=0
+  preview-has-current-cue=True
+  dialog-size=1020x760
+  save-button-client=904,702 92x40 bottom=742
+  scroll-wheel type=ScrollableTextBox first=0->3 ok=True
+  scroll-track first=3->7 ok=True   (clicking the custom slim scrollbar track reaches the bottom)
+  scroll-drag first=7->0 ok=True    (dragging the thumb back up moves the viewport)
+  blank-validation kept-open=True error=True
+  reset-restored=True help-reset=True
+  value-preview=True
+  dialog-result=OK
+
+B. HotkeyDialogProbe (real dialog via reflection; 96 dpi)
+  captured-context=Ctrl+Alt+K
+  current=Ctrl+Alt+Shift+G
+  capture-ok=True
+  tips-card client=24,407 872x83 bottom=490   (full tips text visible, no clipping)
+  status client=28,500 255x19 visible=True text=已录制：Ctrl+Alt+K。点击“保存”后生效。
+  dialog-result=OK
+  same-hotkey-validation kept-open=True error=True fits=True   (longer error message stays above the footer)
+
+C. HotkeyInputProbe (Win32 key messages through the dialog's real key pipeline)
+  default single-modifier/editing-key probe: SUMMARY failed=0/17
+  --cmdkey probe: CMDKEY SUMMARY failed=0/16; modifier-only then K -> Ctrl+K
+
+D. PerMonitorV2 high-DPI render (dpi=120, i.e. 125% scaling; AutoScaleDimensions=96x96, AutoScaleMode=Dpi)
+  PromptEditorDialog:    form 1293x997  client 1275x950   (title row, footer counts and buttons fit)
+  HotkeyEditorDialog:    form 1168x837  client 1150x790   (cards, full tips, live status and footer fit)
+  TraySettingsDialog:    form 893x559    client 875x512    (toggle, description, info strip and footer fit)
+  All three were rendered with DrawToBitmap and visually checked: no clipped cards, overlays or
+  overlapping footer; custom scrollbar, pill switch, rounded inputs and focus ring scale with DeviceDpi.
+
+E. Tray menu preview regeneration
+  TrayMenuProbe: size=440x488 scale=1.25; all three menu states regenerated (version 0.4.0).
+
+Notes:
+- Probes load the real published App assembly through reflection, use the real controls and event
+  handlers, and use synthetic example subtitle text; no user data or real subtitle is included.
+- 96 dpi files committed: bridge/tests/PromptDialogProbe/dialog-preview.png,
+  bridge/tests/HotkeyDialogProbe/hotkey-dialog-preview.png,
+  bridge/tests/TraySettingsProbe/tray-settings-preview.png,
+  bridge/tests/TrayMenuProbe/tray-menu-preview*.png.
+- High-DPI renders were temporary QA artifacts and are not committed; sizes above come from the
+  temporary PerMonitorV2 harness log.

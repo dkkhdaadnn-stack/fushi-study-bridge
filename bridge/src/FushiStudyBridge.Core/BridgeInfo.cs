@@ -4,7 +4,7 @@ namespace FushiStudyBridge.Core;
 public static class BridgeInfo
 {
     public const string ServerName = "FushiStudyBridge";
-    public const string Version = "0.3.0";
+    public const string Version = "0.4.0";
     public const string AppDisplayName = "Fushi Study Bridge";
 
     public const string DataDirEnvVar = "FUSHI_STUDY_BRIDGE_DATA_DIR";

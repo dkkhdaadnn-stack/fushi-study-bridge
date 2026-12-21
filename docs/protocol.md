@@ -1,6 +1,6 @@
 # Fushi Study Bridge — 本地通信协议
 
-版本：0.3.0  
+版本：0.4.0  
 传输：WebSocket（仅监听 `127.0.0.1`，不监听对外网卡）
 
 ## 端点
@@ -27,7 +27,7 @@ ws://127.0.0.1:47831/ws?token=<token>
 WebSocket 握手通过后立即发送：
 
 ```json
-{"type":"ready","server":"FushiStudyBridge","version":"0.3.0"}
+{"type":"ready","server":"FushiStudyBridge","version":"0.4.0"}
 ```
 
 #### `prompt`
@@ -68,7 +68,7 @@ WebSocket 握手通过后立即发送：
 连接打开后立即发送：
 
 ```json
-{"type":"hello","version":"0.3.0"}
+{"type":"hello","version":"0.4.0"}
 ```
 
 #### `ping`

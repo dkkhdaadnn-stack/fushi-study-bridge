@@ -1,14 +1,17 @@
-Fushi Study Bridge 0.3.0 — tray settings integration evidence (2026-12-21)
-===========================================================================
+Fushi Study Bridge 0.4.0 — tray settings integration evidence (2026-12-21)
+=========================================================================
 
-A. Real TrayApplicationContext + TraySettingsDialog + settings.json
-   (isolated data dir, free loopback port, unique hotkeys Ctrl+Alt+Shift+F6/F7;
-    harness opened “托盘设置…” through the real ShowTraySettings path)
+A. Real TrayApplicationContext + redesigned TraySettingsDialog + settings.json
+   (PerMonitorV2; isolated data dir, free loopback port, unique hotkeys F6/F7;
+    harness opened “托盘设置…” through the real ShowTraySettings path,
+    toggled the new switch control and clicked the new rounded 保存 button)
 
 first-dialog initial=True
-first save: saved=False logHas=True logSkipBalloon=False
+after-first-close=1
+first save: saved=False logHas=True
 second-dialog initial=False
-second save: saved=True logHas=True logSkipBalloon=False
+second save: saved=True logHas=True
+after-second-close=3
 INTEGRATION PASSED
 
 Relevant log lines (local data-dir path omitted):
@@ -17,21 +20,24 @@ Relevant log lines (local data-dir path omitted):
   [INFO] 托盘设置已保存：右下角弹窗通知=开启（changed=True）。
   [INFO] Fushi Study Bridge 已退出。
 
-B. ShowBalloon gate with published exe
+B. ShowBalloon gate with published 0.4.0 exe
    (isolated data dir, showBalloonNotifications=false, FakeFushiCli success fixture, WM_HOTKEY id=1)
 
 log-check: copied=True skip=True
+  [INFO] ===== 启动 Fushi Study Bridge 0.4.0（dataDir=<DATA_DIR>）=====
+  [INFO] 已加载设置 <DATA_DIR>\settings.json（port=<free>, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
   [INFO] 未连接扩展，prompt 已复制到剪贴板：id=<guid>, mode=context, textChars=346。
   [DEBUG] 右下角弹窗通知已关闭，跳过气泡通知。
 saved showBalloonNotifications=False
 
-C. UI probe (TraySettingsProbe)
+C. TraySettingsProbe (real TraySettingsDialog via reflection)
   initial-false=True
-  shown title=Fushi Study Bridge — 托盘设置 client=620x356 initialCheck=True initialValue=True
+  shown title=Fushi Study Bridge client=700x410 initialCheck=True initialValue=True
+  screenshot=...\tray-settings-preview.png
   value-after-on=True
   value-after-off=False
-  tray-settings-preview.png saved
+  done
 
 Notes:
 - No user data, real subtitle, token value or personal path is included above.
-- A and B used isolated temporary data directories and were stopped after the run.
+- A/B used isolated temporary data directories and were stopped after the run.

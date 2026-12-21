@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, T) {
   'use strict';
 
-  var VERSION = (C && C.VERSION) || '0.3.0';
+  var VERSION = (C && C.VERSION) || '0.4.0';
   var TIMING = (C && C.TIMING) || {};
   var formatDetail = T.formatDetail || function (text, fallback, max) {
     var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim() || String(fallback || '未知错误');

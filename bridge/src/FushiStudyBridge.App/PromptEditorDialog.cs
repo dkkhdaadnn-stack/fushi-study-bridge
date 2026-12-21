@@ -10,65 +10,92 @@ namespace FushiStudyBridge.App;
 /// </summary>
 internal sealed class PromptEditorDialog : Form
 {
+    private const string HelpText = "其他文字原样发送；留空无法保存，可点「恢复默认模板」。";
+
     private readonly TextBox _templateBox;
     private readonly TextBox _previewBox;
     private readonly Label _countLabel;
-    private readonly Button _saveButton;
-    private readonly Button _cancelButton;
-    private readonly Button _resetButton;
+    private readonly Label _helpLabel;
+    private readonly RoundedButton _saveButton;
+    private readonly RoundedButton _cancelButton;
+    private readonly RoundedButton _resetButton;
     private readonly System.Windows.Forms.Timer _previewTimer;
 
     public PromptEditorDialog(string promptTemplate)
     {
-        Text = "Fushi Study Bridge — 自定义提示词";
+        Text = "Fushi Study Bridge";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = true;
-        MinimumSize = new Size(880, 700);
-        ClientSize = new Size(1000, 780);
-        Font = new Font("Microsoft YaHei UI", 9F);
+        BackColor = DialogPalette.Background;
+        MinimumSize = new Size(900, 700);
+        ClientSize = new Size(1020, 760);
+        Font = DialogUi.BodyFont;
+        AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         KeyPreview = true;
+        DoubleBuffered = true;
 
-        _templateBox = new TextBox
+        _templateBox = new ScrollableTextBox
         {
             Name = "promptTemplateBox",
             AccessibleName = "提示词模板",
             Multiline = true,
             AcceptsReturn = true,
             AcceptsTab = true,
-            ScrollBars = ScrollBars.Vertical,
+            ScrollBars = ScrollBars.None,
             WordWrap = true,
-            Dock = DockStyle.Fill,
+            BorderStyle = BorderStyle.None,
             MaxLength = 200000,
+            Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Regular, GraphicsUnit.Point),
+            ForeColor = DialogPalette.Ink,
+            BackColor = Color.White,
             Text = ToUiNewlines(promptTemplate),
         };
-        _previewBox = new TextBox
+        _previewBox = new ScrollableTextBox
         {
             Name = "promptPreviewBox",
             AccessibleName = "提示词预览",
             Multiline = true,
             ReadOnly = true,
+            AcceptsReturn = true,
+            AcceptsTab = true,
             TabStop = false,
-            ScrollBars = ScrollBars.Vertical,
+            ScrollBars = ScrollBars.None,
             WordWrap = true,
-            Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(246, 248, 252),
+            BorderStyle = BorderStyle.None,
+            Font = new Font("Microsoft YaHei UI", 9.6F, FontStyle.Regular, GraphicsUnit.Point),
+            ForeColor = DialogPalette.InkSoft,
+            BackColor = DialogPalette.SurfaceSoft,
         };
         _countLabel = new Label
         {
+            Name = "promptCountLabel",
             AutoSize = true,
-            ForeColor = SystemColors.GrayText,
-            Margin = new Padding(0, 4, 0, 8),
+            ForeColor = DialogPalette.Muted,
+            BackColor = Color.Transparent,
+            Font = DialogUi.BodySmallFont,
+            Margin = new Padding(0),
         };
-        _saveButton = new Button { Text = "保存", AutoSize = true, MinimumSize = new Size(88, 30), Name = "savePromptButton" };
-        _cancelButton = new Button { Text = "取消", AutoSize = true, MinimumSize = new Size(88, 30), Name = "cancelPromptButton" };
-        _resetButton = new Button { Text = "恢复默认模板", AutoSize = true, MinimumSize = new Size(120, 30), Name = "resetPromptButton" };
+        _helpLabel = new Label
+        {
+            Name = "promptHelpLabel",
+            AutoSize = true,
+            ForeColor = DialogPalette.Muted,
+            BackColor = Color.Transparent,
+            Font = DialogUi.BodySmallFont,
+            Text = HelpText,
+            Margin = new Padding(0, 6, 0, 0),
+        };
+        _saveButton = DialogUi.Button("保存", DialogButtonKind.Primary, "savePromptButton");
+        _cancelButton = DialogUi.Button("取消", DialogButtonKind.Secondary, "cancelPromptButton");
+        _resetButton = DialogUi.Button("恢复默认模板", DialogButtonKind.Ghost, "resetPromptButton", 130);
         _previewTimer = new System.Windows.Forms.Timer { Interval = 120 };
 
         BuildLayout();
+        DialogUi.ApplyWindowIcon(this);
 
         _templateBox.TextChanged += OnEditorTextChanged;
         _resetButton.Click += OnResetClick;
@@ -99,108 +126,233 @@ internal sealed class PromptEditorDialog : Form
     {
         var root = new TableLayoutPanel
         {
+            Name = "promptDialogRoot",
             Dock = DockStyle.Fill,
-            Padding = new Padding(16, 14, 16, 12),
+            BackColor = DialogPalette.Background,
             ColumnCount = 1,
-            RowCount = 7,
+            RowCount = 3,
+            Padding = new Padding(0),
+            Margin = new Padding(0),
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // intro
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // template label
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 58)); // template editor
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // template help
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // count
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 42)); // preview
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // buttons
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var intro = new Label
-        {
-            AutoSize = true,
-            MaximumSize = new Size(900, 0),
-            Margin = new Padding(0, 0, 0, 10),
-            Text = "这里修改每次按热键发送给 DeepSeek 的完整提示词。保存后立即生效；不会修改 Fushi 本体、书库或数据库。",
-        };
-        var templateLabel = new Label
-        {
-            AutoSize = true,
-            Font = new Font(Font, FontStyle.Bold),
-            Margin = new Padding(0, 0, 0, 4),
-            Text = "提示词模板",
-        };
-        var templateHelp = new Label
-        {
-            AutoSize = true,
-            MaximumSize = new Size(900, 0),
-            ForeColor = SystemColors.GrayText,
-            Margin = new Padding(0, 4, 0, 8),
-            Text = "可用占位符：{{title}} 作品名 · {{cue}} 当前字幕 · {{context}} 前后文块 · {{position}} 时间。其他文字原样发送。",
-        };
-        var previewLabel = new Label
-        {
-            AutoSize = true,
-            Font = new Font(Font, FontStyle.Bold),
-            Margin = new Padding(0, 6, 0, 4),
-            Text = "预览（示例数据）",
-        };
+        var header = DialogUi.Header(
+            "自定义提示词",
+            "修改每次按热键发给 DeepSeek 的完整提示词。保存后立即生效；不会修改 Fushi 本体、书库或数据库。",
+            58);
+        header.Name = "promptDialogHeader";
 
-        var buttonBar = new FlowLayoutPanel
+        var body = new TableLayoutPanel
         {
+            Name = "promptDialogBody",
             Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
-            AutoSize = true,
-            Margin = new Padding(0, 10, 0, 0),
-        };
-        buttonBar.Controls.Add(_saveButton);
-        buttonBar.Controls.Add(_cancelButton);
-        buttonBar.Controls.Add(_resetButton);
-
-        var previewPanel = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Background,
             ColumnCount = 1,
             RowCount = 2,
-            Margin = new Padding(0, 6, 0, 0),
+            Padding = new Padding(24, 16, 24, 4),
+            Margin = new Padding(0),
         };
-        previewPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        previewPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        previewPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        previewPanel.Controls.Add(previewLabel, 0, 0);
-        previewPanel.Controls.Add(_previewBox, 0, 1);
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent, 56));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
 
-        root.Controls.Add(intro, 0, 0);
-        root.Controls.Add(templateLabel, 0, 1);
-        root.Controls.Add(_templateBox, 0, 2);
-        root.Controls.Add(templateHelp, 0, 3);
-        root.Controls.Add(_countLabel, 0, 4);
-        root.Controls.Add(previewPanel, 0, 5);
-        root.Controls.Add(buttonBar, 0, 6);
+        var templateCard = BuildTemplateCard();
+        templateCard.Margin = new Padding(0, 0, 0, 14);
+        var previewCard = BuildPreviewCard();
+        body.Controls.Add(templateCard, 0, 0);
+        body.Controls.Add(previewCard, 0, 1);
 
+        _saveButton.Margin = new Padding(10, 0, 0, 0);
+        _cancelButton.Margin = new Padding(10, 0, 0, 0);
+        _resetButton.Margin = new Padding(0);
+        var buttonRow = DialogUi.Footer(_saveButton, _cancelButton, _resetButton);
+        buttonRow.Name = "promptDialogButtons";
+
+        var footer = new TableLayoutPanel
+        {
+            Name = "promptDialogFooter",
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Background,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            Padding = new Padding(26, 12, 24, 18),
+            Margin = new Padding(0),
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        footer.Controls.Add(_countLabel, 0, 0);
+        footer.Controls.Add(buttonRow, 1, 0);
+
+        root.Controls.Add(header, 0, 0);
+        root.Controls.Add(body, 0, 1);
+        root.Controls.Add(footer, 0, 2);
         Controls.Add(root);
+    }
+
+    private RoundedPanel BuildTemplateCard()
+    {
+        var card = DialogUi.Card("promptTemplateCard");
+        card.Padding = new Padding(20, 16, 20, 15);
+
+        var inner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Surface,
+            ColumnCount = 1,
+            RowCount = 3,
+            Padding = new Padding(0),
+            Margin = new Padding(0),
+        };
+        inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var titleRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Surface,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0, 0, 0, 10),
+        };
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var title = DialogUi.Label("提示词模板", DialogUi.SectionFont, DialogPalette.Ink);
+        title.Dock = DockStyle.Fill;
+        title.TextAlign = ContentAlignment.MiddleLeft;
+        var placeholders = new Label
+        {
+            AutoSize = true,
+            Text = "占位符：{{title}} 作品名 · {{cue}} 当前字幕 · {{context}} 前后文 · {{position}} 时间",
+            Font = DialogUi.BodySmallFont,
+            ForeColor = DialogPalette.Muted,
+            BackColor = Color.Transparent,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleRight,
+            Margin = new Padding(12, 0, 0, 0),
+        };
+        titleRow.Controls.Add(title, 0, 0);
+        titleRow.Controls.Add(placeholders, 1, 0);
+
+        var shell = new InputShell(_templateBox, Color.White)
+        {
+            Name = "promptTemplateShell",
+            Dock = DockStyle.Fill,
+            CornerRadius = 11,
+            Padding = new Padding(12, 10, 6, 10),
+            Margin = new Padding(0),
+        };
+
+        inner.Controls.Add(titleRow, 0, 0);
+        inner.Controls.Add(shell, 0, 1);
+        inner.Controls.Add(_helpLabel, 0, 2);
+        card.Controls.Add(inner);
+        return card;
+    }
+
+    private RoundedPanel BuildPreviewCard()
+    {
+        var card = DialogUi.Card("promptPreviewCard");
+        card.Padding = new Padding(20, 15, 20, 16);
+
+        var inner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Surface,
+            ColumnCount = 1,
+            RowCount = 2,
+            Padding = new Padding(0),
+            Margin = new Padding(0),
+        };
+        inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var titleRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Surface,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0, 0, 0, 9),
+        };
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var title = DialogUi.Label("预览（示例数据）", DialogUi.SectionFont, DialogPalette.Ink);
+        title.Dock = DockStyle.Fill;
+        title.TextAlign = ContentAlignment.MiddleLeft;
+        var hint = new Label
+        {
+            AutoSize = true,
+            Text = "示例作品 S01E02 · 随编辑实时更新",
+            Font = DialogUi.BodySmallFont,
+            ForeColor = DialogPalette.Muted,
+            BackColor = Color.Transparent,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleRight,
+            Margin = new Padding(12, 0, 0, 0),
+        };
+        titleRow.Controls.Add(title, 0, 0);
+        titleRow.Controls.Add(hint, 1, 0);
+
+        var shell = new InputShell(_previewBox, DialogPalette.SurfaceSoft)
+        {
+            Name = "promptPreviewShell",
+            Dock = DockStyle.Fill,
+            CornerRadius = 11,
+            Padding = new Padding(12, 10, 6, 10),
+            Margin = new Padding(0),
+        };
+        shell.BorderColor = Color.FromArgb(234, 238, 244);
+
+        inner.Controls.Add(titleRow, 0, 0);
+        inner.Controls.Add(shell, 0, 1);
+        card.Controls.Add(inner);
+        return card;
     }
 
     private void OnEditorTextChanged(object? sender, EventArgs e)
     {
+        ResetHelp();
         _previewTimer.Stop();
         _previewTimer.Start();
+    }
+
+    private void ResetHelp()
+    {
+        _helpLabel.Text = HelpText;
+        _helpLabel.ForeColor = DialogPalette.Muted;
+        _helpLabel.BackColor = Color.Transparent;
+        _helpLabel.Padding = new Padding(0);
     }
 
     private void OnResetClick(object? sender, EventArgs e)
     {
         _templateBox.Text = ToUiNewlines(DefaultPromptTemplate.Text);
+        ResetHelp();
         UpdatePreview();
+        _templateBox.Focus();
     }
 
     private void OnSaveClick(object? sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_templateBox.Text))
         {
-            MessageBox.Show(
-                this,
-                "提示词模板不能为空。可以点击“恢复默认模板”后再保存。",
-                "自定义提示词",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+            _helpLabel.Text = "提示词模板不能为空。可以点击「恢复默认模板」后再保存。";
+            _helpLabel.ForeColor = DialogPalette.Danger;
+            _helpLabel.BackColor = DialogPalette.DangerSoft;
+            _helpLabel.Padding = new Padding(8, 4, 8, 4);
             _templateBox.Focus();
             return;
         }
@@ -236,7 +388,7 @@ internal sealed class PromptEditorDialog : Form
             },
         });
         _previewBox.Text = ToUiNewlines(result.Text);
-        _countLabel.Text = $"模板 {template.Length} 字符 · 预览 {result.Text.Length} 字符（上限 {PromptBuilder.MaxPromptChars}）";
+        _countLabel.Text = $"模板 {template.Length} 字符 · 预览 {result.Text.Length} 字符 · 上限 {PromptBuilder.MaxPromptChars}";
     }
 
     private static string NormalizeForSave(string text)

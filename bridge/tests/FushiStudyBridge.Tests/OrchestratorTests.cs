@@ -242,7 +242,7 @@ internal static class OrchestratorTests
 
         await using var ws = await RawWsClient.ConnectAsync(fx.Server.Port, "/ws?token=" + fx.Settings.Token);
         await ws.ReadTextAsync(); // ready
-        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.3.0\"}");
+        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.0\"}");
         await Wait.UntilOrThrowAsync(() => fx.Server.HasHelloedClient, "hello");
 
         var first = await fx.Orchestrator.TriggerAsync(BridgePromptMode.Context);
@@ -489,7 +489,7 @@ internal static class OrchestratorTests
 
         await using var ws = await RawWsClient.ConnectAsync(fx.Server.Port, "/ws?token=" + fx.Settings.Token);
         await ws.ReadTextAsync();
-        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.3.0\"}");
+        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.0\"}");
         await Wait.UntilOrThrowAsync(() => fx.Server.HasHelloedClient, "hello");
 
         var sent = await fx.Orchestrator.TriggerAsync(BridgePromptMode.Context);

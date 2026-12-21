@@ -50,7 +50,7 @@ function pngSize(rel) {
 test('manifest is Manifest V3, Chinese, and versions agree across manifest/constants/package', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.name, 'Fushi Study Bridge');
-  assert.equal(manifest.version, '0.3.0');
+  assert.equal(manifest.version, '0.4.0');
   assert.equal(manifest.version, C.VERSION);
   assert.equal(manifest.version, pkg.version);
   assert.ok(typeof manifest.description === 'string' && manifest.description.length > 10);

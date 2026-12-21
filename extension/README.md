@@ -1,4 +1,4 @@
-# Fushi Study Bridge — Edge / Chromium 扩展（v0.3.0）
+# Fushi Study Bridge — Edge / Chromium 扩展（v0.4.0）
 
 把 **Fushi 学习助手**通过热键生成的提示词，安全地送进你已经登录的
 `https://chat.deepseek.com` 对话输入框并自动发送。
@@ -6,7 +6,7 @@
 **不读取 Cookie / 密码，不做任何登录绕过，也不会在无人操作时自动发送内容**。
 
 - 清单版本：Manifest V3
-- 版本 / 协议：`0.3.0`（接口契约见仓库的 [`docs/protocol.md`](../docs/protocol.md)）
+- 版本 / 协议：`0.4.0`（接口契约见仓库的 [`docs/protocol.md`](../docs/protocol.md)）
 - 实测浏览器：Microsoft Edge **159.0.4402.55**（headless，独立临时 profile）
 - 最低声明版本：Chromium 116（推荐 120+；`chrome.alarms` 的 30 秒周期与 WebSocket 保活在较新版本更稳定）
 
@@ -14,7 +14,7 @@
 
 ## 1. 安装（解压加载到 Edge）
 
-1. 解压 `dist/fushi-study-bridge-extension-v0.3.0.zip`。
+1. 解压 `dist/fushi-study-bridge-extension-v0.4.0.zip`。
    zip 顶层是 **`fushi-study-bridge-extension/`** 文件夹，`manifest.json` 就在它里面。
 2. Edge 地址栏打开 `edge://extensions` → 打开左下角「开发人员模式」。
 3. 点击「加载解压缩的扩展」→ 选择解压出来的 `fushi-study-bridge-extension` 文件夹。
@@ -70,7 +70,7 @@ Popup 展示：连接状态与详情、令牌打码后的配对地址、待处�
 
 | 方向 | 消息 | 行为 |
 | --- | --- | --- |
-| 扩展 → 助手 | `hello` `{type,version:"0.3.0"}` | WebSocket `open` 后第一帧 |
+| 扩展 → 助手 | `hello` `{type,version:"0.4.0"}` | WebSocket `open` 后第一帧 |
 | 扩展 → 助手 | `ping` `{type:"ping"}` | 每 20 秒；45 秒内没有任何入站帧则判定心跳超时并重连 |
 | 扩展 → 助手 | `ack` `{type:"ack",id,kind:"accepted"}` | 通过校验并进入处理队列后立刻发送（每个有效 prompt 一次；重复 id 会重新 ack） |
 | 扩展 → 助手 | `result` `{type,id,ok,state,detail}` | `sent` / `queued` / `error`；`ok` 由 `state` 推导，`detail` ≤240 字符 |
@@ -281,7 +281,7 @@ extension/
 │  └─ browser/                # 隔离 Edge 端到端 harness + mock 页面/助手 + artifacts
 ├─ README.md
 ├─ package.json               # 仅脚本，无依赖
-└─ dist/fushi-study-bridge-extension-v0.3.0.zip   # 打包产物（顶层含 fushi-study-bridge-extension/）
+└─ dist/fushi-study-bridge-extension-v0.4.0.zip   # 打包产物（顶层含 fushi-study-bridge-extension/）
 ```
 
 ## 11. 打包
@@ -290,7 +290,7 @@ extension/
 node tools/package.mjs       # 或 npm run package
 ```
 
-生成 `dist/fushi-study-bridge-extension-v0.3.0.zip`，zip 内顶层目录为 **`fushi-study-bridge-extension/`**，
+生成 `dist/fushi-study-bridge-extension-v0.4.0.zip`，zip 内顶层目录为 **`fushi-study-bridge-extension/`**，
 其中直接包含 `manifest.json`（以及 README、测试、源码、截图证据）。解压后把该文件夹加载为“解压缩的扩展”即可。
 zip 不包含 `dist/` 自身与任何临时文件。
 
@@ -303,7 +303,7 @@ _（2026-12-21，Windows，Node v24.19.0，Microsoft Edge 159.0.4402.55；另见
 - 语法检查：`node tests/check-syntax.mjs` → **25/25** 个 js/mjs 文件通过 `node --check`。
 - 浏览器端到端：`node tests/browser/run.mjs` → **25 passed / 0 failed**（约 80 秒；Edge 159 独立临时 profile，
   CDP Fetch 拦截 + 本地 mock 页面 + 本地 mock 助手；含 20 秒 ping 观察与 30 秒“无输入框”超时用例）。
-- 打包后验证：`dist/fushi-study-bridge-extension-v0.3.0.zip`（45 个条目）解压到临时目录，逐文件 SHA-256 与源码比对
+- 打包后验证：`dist/fushi-study-bridge-extension-v0.4.0.zip`（45 个条目）解压到临时目录，逐文件 SHA-256 与源码比对
   （0 缺失 / 0 不一致）；再以解压出的文件夹为扩展目录运行 `node tests/browser/run.mjs --fast`
   → **24 passed / 0 failed**（`--fast` 跳过 30 秒的 T20 超时用例）。
 - 2026-12-20 12:33 实况验证：在真实已登录的 DeepSeek 标签页按 `Ctrl+Alt+G`，当前字幕提示词成功写入并

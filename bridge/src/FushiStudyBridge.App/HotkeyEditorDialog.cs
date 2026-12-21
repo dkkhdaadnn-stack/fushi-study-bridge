@@ -11,52 +11,62 @@ namespace FushiStudyBridge.App;
 internal sealed class HotkeyEditorDialog : Form
 {
     private const string RecordingHint = "请按下新的组合键…（Esc 取消）";
+    private const string TipsText =
+        "录制时按 Esc 取消，单独按 Backspace / Delete 可清空输入框；支持 Ctrl+A / Ctrl+C / Ctrl+V 等编辑快捷键，以及字母、数字、F1 至 F24、Space、方向键和常用符号键。两个动作不能共用同一个快捷键；若组合键已被其他程序占用，保存后会给出警告。Win 组合可在 settings.json 中手写。";
 
     private readonly HotkeyCaptureBox _contextBox;
     private readonly HotkeyCaptureBox _currentBox;
-    private readonly Button _contextRecordButton;
-    private readonly Button _currentRecordButton;
-    private readonly Button _contextClearButton;
-    private readonly Button _currentClearButton;
+    private readonly RoundedButton _contextRecordButton;
+    private readonly RoundedButton _currentRecordButton;
+    private readonly RoundedButton _contextClearButton;
+    private readonly RoundedButton _currentClearButton;
     private readonly Label _statusLabel;
-    private readonly Button _saveButton;
-    private readonly Button _cancelButton;
-    private readonly Button _resetButton;
+    private readonly RoundedButton _saveButton;
+    private readonly RoundedButton _cancelButton;
+    private readonly RoundedButton _resetButton;
 
     private int _recordingTarget; // 0 = none, 1 = context, 2 = current
     private string _beforeRecordingText = "";
 
     public HotkeyEditorDialog(string contextHotkey, string currentHotkey)
     {
-        Text = "Fushi Study Bridge — 自定义快捷键";
+        Text = "Fushi Study Bridge";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = true;
-        ClientSize = new Size(760, 375);
-        Font = new Font("Microsoft YaHei UI", 9F);
+        BackColor = DialogPalette.Background;
+        ClientSize = new Size(920, 632);
+        Font = DialogUi.BodyFont;
+        AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
+        DoubleBuffered = true;
+        KeyPreview = true;
 
         _contextBox = CreateHotkeyBox("contextHotkeyBox", "带上下文的快捷键", contextHotkey);
         _currentBox = CreateHotkeyBox("currentHotkeyBox", "仅当前句的快捷键", currentHotkey);
-        _contextRecordButton = new Button { Text = "录制…", AutoSize = true, MinimumSize = new Size(78, 28), Name = "recordContextButton" };
-        _currentRecordButton = new Button { Text = "录制…", AutoSize = true, MinimumSize = new Size(78, 28), Name = "recordCurrentButton" };
-        _contextClearButton = new Button { Text = "清除（禁用）", AutoSize = true, MinimumSize = new Size(100, 28), Name = "clearContextButton" };
-        _currentClearButton = new Button { Text = "清除（禁用）", AutoSize = true, MinimumSize = new Size(100, 28), Name = "clearCurrentButton" };
+        _contextRecordButton = DialogUi.Button("录制…", DialogButtonKind.Secondary, "recordContextButton", 124);
+        _currentRecordButton = DialogUi.Button("录制…", DialogButtonKind.Secondary, "recordCurrentButton", 124);
+        _contextClearButton = DialogUi.Button("清除（禁用）", DialogButtonKind.Ghost, "clearContextButton", 128);
+        _currentClearButton = DialogUi.Button("清除（禁用）", DialogButtonKind.Ghost, "clearCurrentButton", 128);
         _statusLabel = new Label
         {
+            Name = "hotkeyStatusLabel",
             AutoSize = true,
-            MaximumSize = new Size(720, 0),
-            ForeColor = SystemColors.GrayText,
-            Margin = new Padding(0, 8, 0, 0),
-            Text = "点击“录制…”或输入框后按下新组合键。录制支持 Ctrl / Alt / Shift 修饰键（Win 组合可在 settings.json 手写）。",
+            MaximumSize = new Size(860, 0),
+            Font = DialogUi.BodyFont,
+            ForeColor = DialogPalette.Muted,
+            BackColor = Color.Transparent,
+            Margin = new Padding(4, 10, 0, 0),
+            Text = "点击“录制…”或输入框后按下新组合键。录制支持 Ctrl / Alt / Shift 修饰键。",
         };
-        _saveButton = new Button { Text = "保存", AutoSize = true, MinimumSize = new Size(88, 30), Name = "saveHotkeyButton" };
-        _cancelButton = new Button { Text = "取消", AutoSize = true, MinimumSize = new Size(88, 30), Name = "cancelHotkeyButton" };
-        _resetButton = new Button { Text = "恢复默认快捷键", AutoSize = true, MinimumSize = new Size(128, 30), Name = "resetHotkeyButton" };
+        _saveButton = DialogUi.Button("保存", DialogButtonKind.Primary, "saveHotkeyButton");
+        _cancelButton = DialogUi.Button("取消", DialogButtonKind.Secondary, "cancelHotkeyButton");
+        _resetButton = DialogUi.Button("恢复默认快捷键", DialogButtonKind.Ghost, "resetHotkeyButton", 144);
 
         BuildLayout();
+        DialogUi.ApplyWindowIcon(this);
 
         _contextRecordButton.Click += (_, _) => BeginRecording(1);
         _currentRecordButton.Click += (_, _) => BeginRecording(2);
@@ -91,11 +101,14 @@ internal sealed class HotkeyEditorDialog : Form
             Name = name,
             AccessibleName = accessibleName,
             ReadOnly = true,
-            Width = 280,
+            BorderStyle = BorderStyle.None,
+            BackColor = Color.White,
+            ForeColor = DialogPalette.Ink,
+            Font = new Font("Consolas", 10.5F, FontStyle.Regular, GraphicsUnit.Point),
             Text = (initial ?? "").Trim(),
             PlaceholderText = "未启用（点击录制设置）",
-            BackColor = SystemColors.Window,
             ShortcutsEnabled = false,
+            Margin = new Padding(0),
         };
     }
 
@@ -103,98 +116,227 @@ internal sealed class HotkeyEditorDialog : Form
     {
         var root = new TableLayoutPanel
         {
+            Name = "hotkeyDialogRoot",
             Dock = DockStyle.Fill,
-            Padding = new Padding(16, 14, 16, 12),
+            BackColor = DialogPalette.Background,
             ColumnCount = 1,
-            RowCount = 8,
+            RowCount = 3,
+            Padding = new Padding(0),
+            Margin = new Padding(0),
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var intro = new Label
-        {
-            AutoSize = true,
-            MaximumSize = new Size(720, 0),
-            Margin = new Padding(0, 0, 0, 10),
-            Text = "点击“录制…”后直接按下想要的组合键，例如 Ctrl+Alt+K。也可以点“清除（禁用）”留空。保存后会立即重新注册，不会修改 Fushi 本体。",
-        };
-        var contextLabel = new Label
-        {
-            AutoSize = true,
-            Font = new Font(Font, FontStyle.Bold),
-            Margin = new Padding(0, 8, 0, 4),
-            Text = "发送当前字幕（带上下文）",
-        };
-        var currentLabel = new Label
-        {
-            AutoSize = true,
-            Font = new Font(Font, FontStyle.Bold),
-            Margin = new Padding(0, 8, 0, 4),
-            Text = "仅当前句",
-        };
+        var header = DialogUi.Header(
+            "自定义快捷键",
+            "点击「录制…」后直接按下想要的组合键，例如 Ctrl+Alt+K；保存后立即重新注册，不会修改 Fushi 本体。",
+            58);
+        header.Name = "hotkeyDialogHeader";
 
-        var contextRow = MakeRow(_contextBox, _contextRecordButton, _contextClearButton);
-        var currentRow = MakeRow(_currentBox, _currentRecordButton, _currentClearButton);
-        var help = new Label
+        var body = new TableLayoutPanel
         {
-            AutoSize = true,
-            MaximumSize = new Size(720, 0),
-            ForeColor = SystemColors.GrayText,
-            Margin = new Padding(0, 8, 0, 0),
-            Text = "录制时按 Esc 取消，单独按 Backspace / Delete 可清空输入框。支持 Ctrl+A / Ctrl+C / Ctrl+V 等编辑快捷键，以及字母、数字、F1 至 F24、Space、方向键和常用符号键；两个动作不能使用同一个快捷键。如果组合键已被其他程序占用，保存后会给出警告。",
-        };
-
-        var buttonBar = new FlowLayoutPanel
-        {
+            Name = "hotkeyDialogBody",
             Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
-            AutoSize = true,
-            Margin = new Padding(0, 10, 0, 0),
+            BackColor = DialogPalette.Background,
+            ColumnCount = 1,
+            RowCount = 5,
+            Padding = new Padding(24, 16, 24, 4),
+            Margin = new Padding(0),
         };
-        buttonBar.Controls.Add(_saveButton);
-        buttonBar.Controls.Add(_cancelButton);
-        buttonBar.Controls.Add(_resetButton);
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        root.Controls.Add(intro, 0, 0);
-        root.Controls.Add(contextLabel, 0, 1);
-        root.Controls.Add(contextRow, 0, 2);
-        root.Controls.Add(currentLabel, 0, 3);
-        root.Controls.Add(currentRow, 0, 4);
-        root.Controls.Add(help, 0, 5);
-        root.Controls.Add(_statusLabel, 0, 6);
-        root.Controls.Add(buttonBar, 0, 7);
+        var contextCard = BuildHotkeyCard(
+            "hotkeyContextCard",
+            "发送当前字幕（带上下文）",
+            "按热键发送当前字幕，并附带前后各 1 句上下文；默认 Ctrl+Alt+G。",
+            _contextBox,
+            _contextRecordButton,
+            _contextClearButton);
+        contextCard.Margin = new Padding(0, 0, 0, 12);
 
+        var currentCard = BuildHotkeyCard(
+            "hotkeyCurrentCard",
+            "仅当前句",
+            "只发送当前句，不读取上下文；默认 Ctrl+Alt+Shift+G。",
+            _currentBox,
+            _currentRecordButton,
+            _currentClearButton);
+        currentCard.Margin = new Padding(0, 0, 0, 12);
+
+        var tipsCard = BuildTipsCard();
+        tipsCard.Margin = new Padding(0);
+
+        body.Controls.Add(contextCard, 0, 0);
+        body.Controls.Add(currentCard, 0, 1);
+        body.Controls.Add(tipsCard, 0, 2);
+        body.Controls.Add(_statusLabel, 0, 3);
+        body.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0) }, 0, 4);
+
+        _saveButton.Margin = new Padding(10, 0, 0, 0);
+        _cancelButton.Margin = new Padding(10, 0, 0, 0);
+        _resetButton.Margin = new Padding(0);
+        var buttonRow = DialogUi.Footer(_saveButton, _cancelButton, _resetButton);
+        buttonRow.Name = "hotkeyDialogButtons";
+
+        var footer = new TableLayoutPanel
+        {
+            Name = "hotkeyDialogFooter",
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Background,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            Padding = new Padding(26, 10, 24, 18),
+            Margin = new Padding(0),
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var footerNote = DialogUi.Muted("修改只写入本机 settings.json；保存后立即重新注册热键。");
+        footerNote.Anchor = AnchorStyles.Left;
+        footer.Controls.Add(footerNote, 0, 0);
+        footer.Controls.Add(buttonRow, 1, 0);
+
+        root.Controls.Add(header, 0, 0);
+        root.Controls.Add(body, 0, 1);
+        root.Controls.Add(footer, 0, 2);
         Controls.Add(root);
     }
 
-    private static FlowLayoutPanel MakeRow(params Control[] controls)
+    private static RoundedPanel BuildHotkeyCard(string name, string title, string subtitle, TextBox box, RoundedButton recordButton, RoundedButton clearButton)
     {
+        var card = DialogUi.Card(name);
+        card.AutoSize = true;
+        card.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        card.Dock = DockStyle.Fill;
+        card.Padding = new Padding(20, 15, 20, 16);
+
+        var inner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.Surface,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 2,
+            Padding = new Padding(0),
+            Margin = new Padding(0),
+        };
+        inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var titleLabel = DialogUi.Label(title, DialogUi.SectionFont, DialogPalette.Ink);
+        titleLabel.Dock = DockStyle.Fill;
+        var subtitleLabel = new Label
+        {
+            AutoSize = true,
+            Text = subtitle,
+            Font = DialogUi.BodySmallFont,
+            ForeColor = DialogPalette.Muted,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 2, 0, 10),
+            Dock = DockStyle.Fill,
+        };
+
+        if (box is HotkeyCaptureBox capture)
+        {
+            capture.Width = 360;
+        }
+
+        var shell = new InputShell(box, Color.White)
+        {
+            Name = name + "Shell",
+            Width = 360,
+            Height = 46,
+            CornerRadius = 11,
+            Padding = new Padding(13, 10, 10, 8),
+            Margin = new Padding(0),
+            BorderColor = DialogPalette.LineStrong,
+        };
+
+        recordButton.Margin = new Padding(12, 3, 0, 0);
+        clearButton.Margin = new Padding(4, 3, 0, 0);
+        recordButton.Height = 40;
+        clearButton.Height = 40;
+
         var row = new FlowLayoutPanel
         {
             AutoSize = true,
-            Dock = DockStyle.Fill,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             WrapContents = false,
-            Margin = new Padding(0, 0, 0, 2),
+            FlowDirection = FlowDirection.LeftToRight,
+            BackColor = DialogPalette.Surface,
+            Margin = new Padding(0),
+            Padding = new Padding(0),
         };
-        foreach (var control in controls)
-        {
-            row.Controls.Add(control);
-        }
+        row.Controls.Add(shell);
+        row.Controls.Add(recordButton);
+        row.Controls.Add(clearButton);
 
-        return row;
+        inner.Controls.Add(titleLabel, 0, 0);
+        inner.Controls.Add(subtitleLabel, 0, 1);
+        inner.Controls.Add(row, 0, 2);
+        card.Controls.Add(inner);
+        return card;
+    }
+
+    private RoundedPanel BuildTipsCard()
+    {
+        var card = DialogUi.Card("hotkeyTipsCard");
+        card.AutoSize = true;
+        card.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        card.Dock = DockStyle.Fill;
+        card.FillColor = DialogPalette.SurfaceSoft;
+        card.BorderColor = DialogPalette.Line;
+        card.Padding = new Padding(18, 13, 18, 13);
+
+        var inner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = DialogPalette.SurfaceSoft,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 3,
+            Padding = new Padding(0),
+            Margin = new Padding(0),
+        };
+        inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var tipsTitle = DialogUi.Label("录制小贴士", DialogUi.StrongFont, DialogPalette.InkSoft);
+        tipsTitle.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+        tipsTitle.Dock = DockStyle.Fill;
+        var tips = new Label
+        {
+            AutoSize = true,
+            MaximumSize = new Size(832, 0),
+            Text = TipsText,
+            Font = DialogUi.BodySmallFont,
+            ForeColor = DialogPalette.Muted,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 4, 0, 0),
+        };
+        inner.Controls.Add(tipsTitle, 0, 0);
+        inner.Controls.Add(tips, 0, 1);
+        card.Controls.Add(inner);
+        return card;
     }
 
     private HotkeyCaptureBox ActiveBox => _recordingTarget == 2 ? _currentBox : _contextBox;
 
-    private Button ActiveRecordButton => _recordingTarget == 2 ? _currentRecordButton : _contextRecordButton;
+    private RoundedButton ActiveRecordButton => _recordingTarget == 2 ? _currentRecordButton : _contextRecordButton;
 
     private void BeginRecording(int target)
     {
@@ -215,7 +357,7 @@ internal sealed class HotkeyEditorDialog : Form
         box.Recording = true;
         box.Text = RecordingHint;
         (target == 2 ? _currentRecordButton : _contextRecordButton).Text = "按下按键…";
-        SetStatus("正在录制：请按下新的组合键（至少一个 Ctrl / Alt / Shift 修饰键）。", SystemColors.ControlText);
+        SetStatus("正在录制：请按下新的组合键（至少一个 Ctrl / Alt / Shift 修饰键）。", DialogPalette.Primary);
         box.Focus();
     }
 
@@ -240,7 +382,7 @@ internal sealed class HotkeyEditorDialog : Form
         box.Text = _beforeRecordingText;
         button.Text = "录制…";
         _recordingTarget = 0;
-        SetStatus("已取消录制。", SystemColors.GrayText);
+        SetStatus("已取消录制。", DialogPalette.Muted);
     }
 
     private void ClearField(int target)
@@ -252,7 +394,7 @@ internal sealed class HotkeyEditorDialog : Form
 
         (target == 2 ? _currentBox : _contextBox).Text = "";
         (target == 2 ? _currentBox : _contextBox).Recording = false;
-        SetStatus(target == 2 ? "仅当前句快捷键已清空（禁用）。" : "带上下文快捷键已清空（禁用）。", SystemColors.GrayText);
+        SetStatus(target == 2 ? "仅当前句快捷键已清空（禁用）。" : "带上下文快捷键已清空（禁用）。", DialogPalette.Muted);
     }
 
     private void ResetDefaults()
@@ -266,7 +408,7 @@ internal sealed class HotkeyEditorDialog : Form
         _currentBox.Text = BridgeInfo.DefaultHotkeyCurrent;
         _contextBox.Recording = false;
         _currentBox.Recording = false;
-        SetStatus("已填入默认快捷键，点击“保存”后生效。", SystemColors.GrayText);
+        SetStatus("已填入默认快捷键，点击“保存”后生效。", DialogPalette.Muted);
     }
 
     /// <summary>
@@ -304,14 +446,14 @@ internal sealed class HotkeyEditorDialog : Form
             box.Text = "";
             button.Text = "录制…";
             _recordingTarget = 0;
-            SetStatus("快捷键已清空（禁用），点击“保存”后生效。", SystemColors.GrayText);
+            SetStatus("快捷键已清空（禁用），点击“保存”后生效。", DialogPalette.Muted);
             return;
         }
 
         var modifiers = ToHotkeyModifiers(keyModifiers);
         if (!HotkeyParser.TryFromKeyCode(modifiers, (uint)keyCode, out var spec, out var error))
         {
-            SetStatus(error, Color.Firebrick);
+            SetStatus(error, DialogPalette.Danger);
             return;
         }
 
@@ -321,7 +463,7 @@ internal sealed class HotkeyEditorDialog : Form
         targetBox.Text = spec!.CanonicalText;
         targetButton.Text = "录制…";
         _recordingTarget = 0;
-        SetStatus($"已录制：{spec.CanonicalText}。点击“保存”后生效。", Color.DarkGreen);
+        SetStatus($"已录制：{spec.CanonicalText}。点击“保存”后生效。", DialogPalette.Success);
     }
 
     private static HotkeyModifiers ToHotkeyModifiers(Keys modifiers)
@@ -365,7 +507,7 @@ internal sealed class HotkeyEditorDialog : Form
                 out var currentCanonical,
                 out var error))
         {
-            SetStatus(error, Color.Firebrick);
+            SetStatus(error, DialogPalette.Danger);
             return;
         }
 

@@ -15,13 +15,13 @@
 
 | 路径 | 说明 |
 |---|---|
-| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.3.0 为 137,051,767 字节，SHA-256 `23e11e394995a4fdfe9cf8b3ed1c11ae6edd052cd09aee593798990dd31918bd`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
+| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.0 为 137,073,783 字节，SHA-256 `14d0d90e632f4b381abcd769e710da459352f77c4701ee3cb874abfd4da90cb2`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
 | `src/FushiStudyBridge.Core/` | 核心类库（net6.0，无第三方 NuGet 依赖）：设置、CLI 发现/读取、字幕解析/上下文、Prompt、热键解析、WebSocket 服务、Orchestrator、日志 |
 | `src/FushiStudyBridge.App/` | WinForms 托盘应用（net6.0-windows）：NotifyIcon、菜单、全局热键、剪贴板、气泡、单实例 |
 | `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（96 个用例，含 2 个可选实况测试） |
 | `tests/FakeFushiCli/` | 测试用假 `fushi_cli`（环境变量切换成功/各类失败/超时/参数回显） |
 | `tests/smoke.ps1` | 对**发布产物**的端到端冒烟脚本（Windows PowerShell 5.1+） |
-| `tests/test-results.txt` | 0.3.0 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
+| `tests/test-results.txt` | 0.4.0 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
 | `tests/smoke-results.txt` | v0.1.0 发布产物实机冒烟输出（ALL CHECKS PASSED） |
 | `tests/smoke-bridge.log` | 冒烟时应用写出的真实日志（已核对不含字幕原文/token） |
 | `tests/smoke-hotkey-conflict.log` | 冒烟第 10 步“重复热键 → 1409 警告但不崩溃”的真实日志 |
@@ -111,6 +111,23 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 
 热键/CLI 读取/网络发送都在后台线程完成，不阻塞 UI 消息循环。
 
+### 4.1.1 三个二级对话框的统一界面（0.4.0）
+
+托盘菜单里的三个二级窗口共用 `DialogUi.cs` 的控件与配色，和托盘菜单、扩展设置页保持同一套浅色靛蓝视觉：
+
+- 原生标题栏保留标准最小化/关闭/任务栏行为并显示应用图标；窗口内部是浅靛蓝渐变品牌横幅（应用图标 + `FUSHI STUDY BRIDGE` 眉题 + 标题 + 一句说明）。
+- 内容放在白底圆角卡片（`RoundedPanel`）中；输入框是圆角外壳（`InputShell`，聚焦时靛蓝描边 + 柔光环）；按钮为自绘圆角按钮（`RoundedButton`：靛蓝渐变主按钮、白底描边次按钮、Ghost 文字按钮，保留键盘 Tab/Enter/Space/焦点环）；开关是自绘药丸开关（`ToggleSwitch`，继承 `CheckBox`）。
+- `DialogUi.ApplyWindowIcon` 统一标题栏/任务栏图标；`AutoScaleDimensions = 96x96` + `AutoScaleMode.Dpi` 让三个窗口按系统 DPI 放大；绘制时按 `DeviceDpi` 缩放圆角、描边与开关。
+- 三个窗口的行为、控件 `Name`、保存路径与校验规则保持不变；扩展不参与这些界面。
+
+| 窗口 | 界面要点 | 截图 / 证据 |
+|---|---|---|
+| **自定义提示词…**（`PromptEditorDialog`） | 默认客户区 1020×760，可调整大小（最小 900×700）。上半为「提示词模板」卡片（占位符提示、聚焦描边、下方帮助行），下半为「预览（示例数据）」卡片；底部左侧显示模板/预览字符数与上限，右侧为「恢复默认模板」「取消」「保存」。多行输入改用自绘细滚动条（`ScrollableTextBox` + `SlimScrollBar`）：滚轮、拖动滑块、点击轨道都可用。模板为空时**不再弹系统 MessageBox**，而在帮助行就地显示红色提示并保持窗口打开；点「恢复默认模板」或继续输入后提示复位。预览仍按 120ms 去抖实时刷新。 | `tests/PromptDialogProbe/dialog-preview.png`；`tests/dialog-ui-evidence.txt` A 节（滚动、空模板校验、复位）；`PromptDialogProbe` 同时断言预览含当前句且保存返回 OK |
+| **自定义快捷键…**（`HotkeyEditorDialog`） | 默认客户区 920×632，固定窗口。两张白底卡片分别是「发送当前字幕（带上下文）」与「仅当前句」：圆角快捷键输入框 +「录制…」+「清除（禁用）」；下方为浅灰「录制小贴士」卡片，状态行（默认提示/正在录制/已录制/已取消/校验错误）独立放在卡片下方，不会因长文案被裁切。录制链路与 §4.2 完全一致（`HotkeyCaptureBox` 仍在输入框内部并保留原 `Name`）。 | `tests/HotkeyDialogProbe/hotkey-dialog-preview.png`；`tests/dialog-ui-evidence.txt` B/C 节；`HotkeyInputProbe` 17/17 + `--cmdkey` 16/16 通过 |
+| **托盘设置…**（`TraySettingsDialog`） | 默认客户区 700×410，固定窗口。单张卡片：药丸开关「右下角弹窗通知」+ 右侧实时状态「● 已开启 / ○ 已关闭」+ 说明文字 + 浅靛蓝提示条（只写本机、不写扩展、立即生效）；底部为提示与「取消」「保存」。`showBalloonNotifications` 默认 true；`TraySettingsProbe` 验证初始/切换取值并重新生成截图。 | `tests/TraySettingsProbe/tray-settings-preview.png`；`tests/tray-settings-evidence.txt`（真实 `ShowTraySettings` 保存往返 + 气泡门控） |
+
+高 DPI 检查（PerMonitorV2，dpi=120 即 125%）：提示词窗口 form 1293×997（client 1275×950）、快捷键窗口 1168×837（client 1150×790）、托盘设置窗口 893×559（client 875×512）；三者经 `DrawToBitmap` 渲染并逐张检查，无卡片/提示文字裁切、无底栏重叠。详见 `tests/dialog-ui-evidence.txt` D 节。
+
 ### 4.2 热键语法与行为
 
 - 默认：`Ctrl+Alt+G` = 带上下文；`Ctrl+Alt+Shift+G` = 仅当前句（均可在设置中修改）。
@@ -132,6 +149,7 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 立即 `HotkeyManager.Apply` 重新注册，结果用气泡提示；两个动作相同会在对话框里被拒绝。
 Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift+G`）后重新加载。
 界面截图：`tests/HotkeyDialogProbe/hotkey-dialog-preview.png`。
+窗口的圆角卡片布局、录制小贴士与独立状态行见 §4.1.1。
 
 录制文本框使用 `HotkeyCaptureBox`（继承 `TextBox`），在 `ProcessCmdKey` / `ProcessDialogKey` /
 `WndProc` 层先接管按键。这样 `Ctrl+A`、`Ctrl+C`、`Ctrl+V`、`Ctrl+X`、`Ctrl+Z`、
@@ -145,7 +163,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 1. 右键托盘图标 → **复制配对地址**（或读取 `settings.json` 的 `port` + `token` 自行拼接）：
    `ws://127.0.0.1:47831/ws?token=<32+ 位十六进制 token>`
 2. 粘贴到扩展选项/弹窗的“连接地址”，扩展保存进 `chrome.storage.local.bridgeUrl`。
-3. 扩展连上后立刻发 `{"type":"hello","version":"0.3.0"}`；服务器把该连接标记为“已连接扩展”，
+3. 扩展连上后立刻发 `{"type":"hello","version":"0.4.0"}`；服务器把该连接标记为“已连接扩展”，
    tooltip 变为 `已连接扩展`。扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
 4. 若改了 `port` 或 `token`（包括因无效 token 被重新生成），需在托盘重新“复制配对地址”并更新扩展。
 
@@ -348,7 +366,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
   WS `ping`→`pong`（原 payload）、`pong` 忽略、`close` 校验并回显；服务端发出的文本帧一律 FIN、不掩码。
 - 协议错误：未掩码 / RSV 置位 / 未知 opcode / 非法控制帧 / 非法分片 → `1002`；二进制 → `1003`；非法 UTF-8 → `1007`；过大 → `1009`。
   错误连接只影响自己，accept 循环继续，可立即重连。
-- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.3.0"}`（未掩码）。
+- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.4.0"}`（未掩码）。
 - 应用层：`hello`（标记已连接扩展；重复 hello 无害）、`ping`→`{"type":"pong"}`、`ack`/`result` 通知上层；
   未知 type / 非法 JSON / 非对象忽略（记 WARN/DEBUG）。
 - **prompt 投递**：只投递给 `hello` 过且未关闭的连接，按 `ConnectedAt` 选**最近**的一条；若发送失败再试其他 hello 连接；
@@ -386,6 +404,10 @@ bridge/
 │  ├─ Program.cs               入口/单实例/异常兜底
 │  ├─ TrayApplicationContext.cs 托盘菜单/设置重载/服务生命周期/气泡
 │  ├─ TrayMenu.cs              自绘圆角右键菜单（状态头/图标/热键徽标/键盘操作）
+│  ├─ DialogUi.cs              二级对话框共用配色/圆角卡片/按钮/开关/输入外壳/细滚动条
+│  ├─ PromptEditorDialog.cs    「自定义提示词…」窗口（模板 + 预览 + 就地校验）
+│  ├─ HotkeyEditorDialog.cs    「自定义快捷键…」窗口（录制卡片 + 小贴士 + 状态行）
+│  ├─ HotkeyCaptureBox.cs      录制专用只读文本框（提前接管编辑快捷键）
 │  ├─ TraySettingsDialog.cs    托盘设置窗口（右下角弹窗通知开关）
 │  ├─ HotkeyManager.cs         隐藏 NativeWindow + RegisterHotKey/UnregisterHotKey
 │  ├─ WinFormsUiBridge.cs      UI 线程 marshal/气泡/STA 剪贴板
@@ -397,8 +419,12 @@ bridge/
    ├─ test-results.txt         最终测试输出
    ├─ smoke-results.txt / smoke-bridge.log
    ├─ TrayMenuProbe/           托盘菜单离屏预览探针与 tray-menu-preview*.png
+   ├─ PromptDialogProbe/       提示词窗口探针、滚动/空模板校验断言与 dialog-preview.png
+   ├─ HotkeyDialogProbe/       快捷键窗口探针（录制、同键校验、布局）与 hotkey-dialog-preview.png
+   ├─ HotkeyInputProbe/        Win32 按键消息驱动的录制链路探针
    ├─ TraySettingsProbe/       托盘设置窗口探针与 tray-settings-preview.png
-   └─ tray-settings-evidence.txt 0.3.0 托盘设置真实路径/气泡门控集成验证记录
+   ├─ tray-settings-evidence.txt 0.4.0 托盘设置真实路径/气泡门控集成验证记录
+   └─ dialog-ui-evidence.txt   0.4.0 三个二级对话框的探针输出与 125% 高 DPI 检查记录
 ```
 
 ---
@@ -422,15 +448,15 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 ```
 
 测试运行器是自包含 Console 程序（无 xUnit/NUnit 依赖），任一失败返回非零退出码。
-`tests/test-results.txt` 保存了 0.3.0 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
+`tests/test-results.txt` 保存了 0.4.0 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
 
 ### 13.2 最终结果（2026-12-21）
 
 - `dotnet build FushiStudyBridge.sln -c Release`：**0 warning / 0 error**。
-- 0.3.0 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
+- 0.4.0 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
 - LIVE 实况测试需 Fushi 正在运行并打开带字幕的视频；本次发布前环境未在播放视频，因此这两项跳过。v0.1.0 的实机 LIVE 结果仍为 2/2（只读读取与上下文逻辑未变）。
 - 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；脚本需要 Fushi 正在播放带字幕的视频。
-- 0.3.0 托盘设置窗口由 `TraySettingsProbe`、`TrayMenuProbe` 与设置读写/实时生效验证覆盖，见 §13.4。
+- 0.4.0 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；托盘设置保存往返与气泡门控另见 §13.4。
 
 ### 13.3 覆盖范围（96 用例）
 
@@ -453,17 +479,18 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 
 ### 13.4 实况与冒烟证据
 
-**0.3.0 托盘设置验证（2026-12-21）：**
+**0.4.0 二级对话框 UI 与托盘设置验证（2026-12-21）：**
 
-- `TraySettingsProbe` 通过反射实例化真实 `TraySettingsDialog`：分别用 `true`/`false` 构造，确认复选框初始值与 `ShowBalloonNotificationsValue` 一致；切换后读取值随之变化；并离屏截图 `tests/TraySettingsProbe/tray-settings-preview.png`。
-- `TrayMenuProbe` 重新渲染含「托盘设置…」入口的菜单截图（`tests/TrayMenuProbe/tray-menu-preview*.png`）；`TrayMenu` 构造器与 `TrayApplicationContext` 接线在本轮构建中通过。
-- 隔离集成验证（见 `tests/tray-settings-evidence.txt`）：真实 `TrayApplicationContext` 经 `ShowTraySettings` 打开真实对话框并点击保存 —— 首次把开关从 true 改为 false，`settings.json` 落盘为 `false`、日志记录“托盘设置已保存：右下角弹窗通知=关闭”；再次打开对话框初始为 false，改为 true 保存后落盘为 `true`、日志记录“开启”。全程使用临时数据目录/空闲端口/不常用热键，结束后退出。
-- 气泡门控实测：使用发布 exe、`showBalloonNotifications=false`、FakeFushiCli 成功 fixture 与 `WM_HOTKEY` 触发剪贴板回退，提示词写入剪贴板；日志出现“右下角弹窗通知已关闭，跳过气泡通知”，且 `settings.json` 保持 `false`。
-- 设置读写另由 `SettingsTests` 的 `showBalloonNotifications` 默认/往返/非法回退/Clone 用例覆盖；`WinFormsUiBridge.ShowBalloon` 在每次调用时读取 `_settings.ShowBalloonNotifications`，关闭时跳过气泡并写 DEBUG 日志。
-- 联合端到端（`tests/joint/`，真实 0.3.0 exe + 0.3.0 扩展 + 本地 mock DeepSeek）：**13/13** 通过，确认移除扩展通知协议后配对、热键、发送与结果回执仍正常；测试的 0.3.0 扩展已不再发送 `set-notifications`。
-- 扩展浏览器测试：**25/25**；扩展设置页恢复为仅配对地址、焦点选项与说明。
+- **提示词窗口**（`PromptDialogProbe`，真实 `PromptEditorDialog`）：1020×760；预览含当前句、模板值含 `{{cue}}`、保存返回 OK；自绘细滚动条可由滚轮驱动（首可见行 0→3），点击轨道跳到末尾（3→7），再拖动滑块回到顶部（7→0）；把模板改为空白点保存时窗口**保持打开**并就地显示错误，点「恢复默认模板」后恢复默认模板与帮助提示。完整输出见 `tests/dialog-ui-evidence.txt` A 节。
+- **快捷键窗口**（`HotkeyDialogProbe` + `HotkeyInputProbe`）：真实对话框录制 `Ctrl+Alt+K` 成功；小贴士卡片完整显示 2 行且状态行可见（状态行底部 519 < 底部按钮区 550）；把两个动作设为同一快捷键时窗口保持打开、显示拒绝文案且状态行仍在底栏上方；`HotkeyInputProbe` 的 17 项按键/单修饰键组合与 `--cmdkey` 的 16 项编辑快捷键/仅修饰键用例全部通过。见 `tests/dialog-ui-evidence.txt` B/C 节。
+- **托盘设置窗口 + 真实保存路径**（`TraySettingsProbe` + 隔离集成，见 `tests/tray-settings-evidence.txt`）：`TraySettingsDialog` 以 true/false 构造时开关初始值与 `ShowBalloonNotificationsValue` 一致，切换后取值随之变化。真实 `TrayApplicationContext.ShowTraySettings` 打开新对话框并点击「保存」：首次 true→false 后 `settings.json` 落盘 `false`、日志“托盘设置已保存：右下角弹窗通知=关闭”；再次打开时开关初始为 false，改回 true 保存后落盘 `true`、日志“开启”。全程使用临时数据目录/空闲端口/不常用热键，结束后退出。
+- **气泡门控**（发布 exe 0.4.0）：`showBalloonNotifications=false` + FakeFushiCli 成功 fixture + `WM_HOTKEY` 触发剪贴板回退；日志出现 `右下角弹窗通知已关闭，跳过气泡通知`，`settings.json` 保持 `false`。
+- **高 DPI**（PerMonitorV2，dpi=120 / 125%）：三个真实对话框经 `DrawToBitmap` 渲染并逐张检查；form 尺寸分别 1293×997、1168×837、893×559，所有卡片、小贴士、状态行、底部说明与按钮均在窗口内且不重叠。见 `tests/dialog-ui-evidence.txt` D 节。
+- **托盘菜单**：`TrayMenuProbe` 以 1.25 缩放重新渲染 440×488 的三张预览（含「托盘设置…」与版本 0.4.0）。
+- **联合端到端**（`tests/joint/`，真实 0.4.0 exe + 0.4.0 扩展 + 本地 mock DeepSeek）：**13/13** 通过；确认界面改动未影响配对、热键、发送与结果回执。
+- **扩展**：单元/契约/静态 **83/83**，隔离 Edge 浏览器 **25/25**；通知设置仍只属于托盘设置，扩展无通知 UI/协议/存储（0.4.0 仅随包更新版本号与截图产物）。
 
-**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.3.0 本次环境无播放视频而跳过）：**
+**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.0 本次环境无播放视频而跳过）：**
 
 - 发现：`registry` → `<Fushi 安装目录>\fushi_cli.exe`（路径已脱敏）；注册表 `InstallLocation` 也命中其安装目录。
 - 真实字幕：`episode.ja.srt`（文件名已脱敏），`format=srt, encoding=utf-8, cues=367`。
@@ -531,6 +558,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 ## 15. 已知限制与注意事项
 
 - **仅 Windows x64**；`publish` 为 win-x64 自包含。使用 WinForms 与 Win32 `RegisterHotKey`（不跨平台）。
+- **二级对话框外观**：固定浅色主题（不跟随系统深色模式/不提供主题切换），无边框拖拽/自定义标题栏；沿用原生标题栏。高 DPI 通过 WinForms `AutoScaleMode.Dpi` + 自绘按 `DeviceDpi` 缩放，已在 125%（dpi=120）下逐张检查；超宽/超低分辨率或 150% 以上缩放未做实机自动化验证。提示词/快捷键/托盘设置的内容较多时窗口尺寸已固定或设最小值，不提供滚动整个表单。
 - **托盘设置**：托盘菜单「托盘设置…」目前只含「显示右下角弹窗通知」开关；提示词与快捷键各有对话框；其余设置改 `settings.json` 后点“重新加载设置”。没有安装器/自动更新/自动开机。
 - **热键可能被占用**（1409 等）：该热键不可用，但另一个热键/托盘菜单仍可用，并会气泡+日志说明；没有自动换键。
 - **托盘通知**依赖 Windows 通知区域；专注助手/通知设置可能把它收进通知中心或不弹；关键错误同时写日志。可在托盘菜单「托盘设置…」关闭全部右下角气泡（`showBalloonNotifications=false`），关闭后日志/托盘状态/扩展最近错误仍在。
@@ -574,5 +602,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 - [x] 右下角弹窗通知开关（托盘设置）：托盘菜单「托盘设置…」打开对话框，保存写回 `settings.json` 并立即生效；关闭时 `ShowBalloon` 跳过气泡（日志/托盘状态/扩展错误仍保留）；缺省 true、非法值回退、Clone/往返、探针初始/切换取值有测试；扩展不参与。
 - [x] Orchestrator：非阻塞；读→清洗→上下文→prompt→已 hello 发送，否则 STA 剪贴板+气泡“已复制，可手动粘贴”；错误气泡不弹模态；result `ok=false` 显示 detail；400ms 去抖；日志不写字幕正文。
 - [x] 托盘：运行时绘制图标；自绘圆角右键菜单（顶部连接状态头/版本、图标、热键徽标、↑↓/Enter/Esc 与点击外部关闭、「自定义提示词…」「自定义快捷键…」）；tooltip 连接状态；单实例 Mutex（冒烟第 9 步实测）；日志本地滚动。
-- [x] 构建/测试/publish：Release 0 warn/0 error；0.3.0 非 LIVE **94 passed + 2 skipped**（96 项）；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
+- [x] 二级对话框统一界面（0.4.0）：`DialogUi.cs` 品牌横幅/圆角卡片/按钮/输入外壳/药丸开关/细滚动条；提示词窗口（实时预览、滚轮/轨道/拖动滚动、空模板就地校验、恢复默认）、快捷键窗口（录制卡片、小贴士、独立状态行、同键校验不遮挡底栏）、托盘设置窗口（开关 + 实时状态 + 说明）；真实探针与 125% 高 DPI 逐张检查通过。
+- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.0 非 LIVE **94 passed + 2 skipped**（96 项）；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
 - [x] 只读 Fushi，未启动额外 Fushi，未改 Fushi 数据；未写注册表 Run/开机启动。

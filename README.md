@@ -19,11 +19,14 @@ Windows 托盘助手 + Edge 浏览器扩展。只读 Fushi、只在本机通信�
 - **一键送字幕**：`Ctrl+Alt+G` 发送当前句 + 前后各一句；`Ctrl+Alt+Shift+G` 只发当前句。
 - **提示词自己定**：托盘菜单「自定义提示词…」里可以改模板，并用示例字幕实时预览。
 - **快捷键自己定**：可直接录制组合键；`Ctrl+Z` 这类编辑快捷键也可以。
+- **三个窗口一套清爽界面**：自定义提示词、自定义快捷键、托盘设置都换成了圆角卡片、品牌横幅和清晰的保存/提示状态；提示词为空时就地提醒，长文本可拖动细滚动条或滚轮查看，高 DPI 下布局完整。
 - **通知可以关**：托盘菜单「托盘设置…」里可以关闭右下角弹窗通知；保存后立即生效。这个开关只待在托盘助手里，不放进浏览器扩展。
 - **不掉链子**：扩展没连上时，完整提示词会自动复制到剪贴板，可手动粘贴。
 - **安静、本地**：没有遥测，没有后台轮询；不读 Cookie / 密码，不绕过登录或验证码。
 
 ![自定义提示词窗口](bridge/tests/PromptDialogProbe/dialog-preview.png)
+
+![自定义快捷键窗口](bridge/tests/HotkeyDialogProbe/hotkey-dialog-preview.png)
 
 ![托盘设置（右下角弹窗通知开关）](bridge/tests/TraySettingsProbe/tray-settings-preview.png)
 
@@ -33,9 +36,9 @@ Windows 托盘助手 + Edge 浏览器扩展。只读 Fushi、只在本机通信�
 
 | 文件 | 说明 |
 |---|---|
-| **`fushi-study-bridge-v0.3.0.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
+| **`fushi-study-bridge-v0.4.0.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
 | `FushiStudyBridge.exe` | 只想要托盘助手：.NET 6 自包含单文件（Windows x64，约 131 MiB，无需另装 .NET） |
-| `fushi-study-bridge-extension-v0.3.0.zip` | 只要 Edge 扩展 |
+| `fushi-study-bridge-extension-v0.4.0.zip` | 只要 Edge 扩展 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
 
 > 托盘助手 exe 超过 GitHub 普通仓库 100 MiB 的单文件上限，所以只放在 Release 附件里；仓库里是源码、文档和测试。

@@ -31,6 +31,12 @@ internal static class Program
 
             form.BeginInvoke(new Action(() =>
             {
+                var tips = form.Controls.Find("hotkeyTipsCard", true)[0];
+                var status = form.Controls.Find("hotkeyStatusLabel", true)[0] as Label;
+                var tipsTopLeft = form.PointToClient(tips.PointToScreen(System.Drawing.Point.Empty));
+                var statusTopLeft = form.PointToClient(status!.PointToScreen(System.Drawing.Point.Empty));
+                Console.WriteLine($"tips-card client={tipsTopLeft.X},{tipsTopLeft.Y} {tips.Width}x{tips.Height} bottom={tipsTopLeft.Y + tips.Height}");
+                Console.WriteLine($"status client={statusTopLeft.X},{statusTopLeft.Y} {status.Width}x{status.Height} visible={status.Visible} text={status.Text}");
                 try
                 {
                     using var bitmap = new System.Drawing.Bitmap(form.Width, form.Height);
@@ -47,6 +53,17 @@ internal static class Program
                 var save = form.Controls.Find("saveHotkeyButton", true);
                 if (save.Length == 1 && save[0] is Button button)
                 {
+                    var contextBox = form.Controls.Find("contextHotkeyBox", true)[0] as TextBox;
+                    var currentBox = form.Controls.Find("currentHotkeyBox", true)[0] as TextBox;
+                    var footer = form.Controls.Find("hotkeyDialogFooter", true)[0];
+                    var originalCurrent = currentBox!.Text;
+                    currentBox.Text = "Ctrl+Alt+K";
+                    button.PerformClick();
+                    Application.DoEvents();
+                    var footerTop = form.PointToClient(footer.PointToScreen(System.Drawing.Point.Empty)).Y;
+                    var statusBottom = form.PointToClient(status.PointToScreen(System.Drawing.Point.Empty)).Y + status.Height;
+                    Console.WriteLine($"same-hotkey-validation kept-open={!form.IsDisposed && form.DialogResult != DialogResult.OK} error={status.Text.Contains("不能使用同一个快捷键")} fits={statusBottom <= footerTop} statusBottom={statusBottom} footerTop={footerTop}");
+                    currentBox.Text = originalCurrent;
                     button.PerformClick();
                 }
 

@@ -2,6 +2,34 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.4.0] - 2026-12-21
+
+### 界面更新：三个二级对话框统一视觉
+
+- 新增 `bridge/src/FushiStudyBridge.App/DialogUi.cs`，为「自定义提示词…」「自定义快捷键…」「托盘设置…」提供统一浅色靛蓝视觉：品牌渐变横幅（应用图标 + `FUSHI STUDY BRIDGE` 眉题 + 标题 + 说明）、白底圆角卡片、圆角按钮（主/次/Ghost，保留键盘和焦点环）、圆角输入外壳与聚焦光环、药丸开关、自绘细滚动条、原生标题栏应用图标。
+- **自定义提示词**：改为「提示词模板」+「预览（示例数据）」两张卡片；占位符提示移到模板卡片右上，底部固定显示模板/预览字符数与上限。多行输入使用 `ScrollableTextBox` + `SlimScrollBar`，支持滚轮、拖动滑块和点击轨道。模板为空时不再弹系统 `MessageBox`，改为在帮助行就地显示红色提示并保持窗口打开；「恢复默认模板」与实时预览（120ms 去抖）保持原有行为。
+- **自定义快捷键**：两个动作各为一张卡片（圆角快捷键输入框 +「录制…」/「清除（禁用）」）；下方「录制小贴士」卡片完整显示支持范围；录制/校验状态行独立放在卡片下方，不再被卡片高度裁切。录制、清空、恢复默认、同键拒绝与保存后重新注册行为不变；`HotkeyInputProbe` 的 17 项按键/单修饰键与 `--cmdkey` 的 16 项编辑快捷键/仅修饰键检查全部通过。
+- **托盘设置**：改为品牌横幅 + 单卡片布局；药丸开关「右下角弹窗通知」配实时状态「● 已开启 / ○ 已关闭」、说明文字与浅靛蓝提示条。保存仍只写助手 `settings.json` 的 `showBalloonNotifications` 并立即生效；真实 `ShowTraySettings` 集成往返（true→false 保存、重新打开为 false、改回 true 保存）通过，关闭时气泡门控日志保持正确。
+- 三个窗口设置 `AutoScaleDimensions = 96x96` + `AutoScaleMode.Dpi`，自绘按 `DeviceDpi` 缩放；在 PerMonitorV2 / 125%（dpi=120）下逐张渲染检查：提示词 form 1293×997、快捷键 1168×837、托盘设置 893×559，无卡片/文字裁切或底栏重叠。
+- **浏览器扩展**：0.4.0 不变更功能，仅随版本号更新 banner、协议握手版本与打包/截图产物；设置页仍然没有通知开关（通知设置只属于托盘设置）。
+- **兼容性**：设置字段、命令行参数、WebSocket 协议消息与扩展配对方式均未变；`hello`/`ready` 中的版本号随发布更新为 `0.4.0`。
+
+### 升级说明
+
+- 推荐下载 v0.4.0 完整包；或退出托盘助手 → 替换 exe 与 `extension/` → 启动助手 → 在 `edge://extensions` 重新加载扩展。
+- 从 v0.3.0 升级：设置、热键、模板与通知开关全部保留，只需替换 exe；扩展只是版本号与截图更新，可顺手重载。
+- 从 v0.2.0 或更早升级：请同时重载扩展，旧设置页里的通知卡片会消失，通知开关改到托盘菜单「托盘设置…」。
+
+### 测试与验证
+
+- 托盘助手：**96 项**中 94 passed + 2 skipped（LIVE 只读测试需要 Fushi 正在播放视频；本次环境未播放），0 failed；构建 0 warning / 0 error。
+- 界面探针（`bridge/tests/dialog-ui-evidence.txt`）：提示词窗口滚动/空模板校验/复位断言通过；快捷键窗口录制、同键校验和底部布局断言通过；高 DPI 三窗口渲染检查通过；`HotkeyInputProbe` 17/17 与 `--cmdkey` 16/16 通过。
+- 托盘设置：`TraySettingsProbe` 通过；真实 `TrayApplicationContext.ShowTraySettings` 开关往返与气泡门控集成验证通过（`bridge/tests/tray-settings-evidence.txt`）。
+- 扩展：**83 / 83** 单元/契约/静态测试；隔离 Edge 浏览器 **25 / 25**；打包后的 v0.4.0 zip（45 个条目，解压逐文件一致）以 `--fast` 运行 **24 / 24** 通过。
+- 联合端到端：**13 / 13** 通过（真实 0.4.0 exe + 0.4.0 扩展 + 本地 mock DeepSeek）。
+- 发布物：exe `137,073,783` 字节，SHA-256 `14d0d90e632f4b381abcd769e710da459352f77c4701ee3cb874abfd4da90cb2`；扩展 zip 更新为 `v0.4.0`（`635,216` 字节，SHA-256 `e99b3fc849b7137bf98bcaf8177bb1450e368773cbb20bc124ee6f86e5822ea4`）；完整包与校验和见 Release 附件。
+- UI 限制：固定浅色主题、保留原生标题栏；未做主题切换/深色模式；125% 缩放已检查，150% 及以上未做实机自动化验证。
+
 ## [0.3.0] - 2026-12-21
 
 ### 变更：通知开关迁移到托盘设置
@@ -92,7 +120,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.2.0
 [0.1.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.1.0

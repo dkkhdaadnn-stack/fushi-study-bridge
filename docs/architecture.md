@@ -136,10 +136,34 @@ fushi_cli.exe video player --json --no-launch
 `Ctrl+A/C/V/X/Z`、`Ctrl+Backspace` 等文本框编辑快捷键在 `KeyDown` 之前被吞掉，
 从而支持只用一个 `Ctrl`（或 `Alt` / `Shift`）加其他键的组合。
 
+## 二级对话框界面（0.4.0）
+
+「自定义提示词…」「自定义快捷键…」「托盘设置…」三个窗口共用
+`bridge/src/FushiStudyBridge.App/DialogUi.cs` 的外观与控件，只负责编辑和校验；
+持久化仍由 `TrayApplicationContext` 在 `DialogResult.OK` 后完成。
+
+- `DialogHeaderPanel` 绘制浅靛蓝渐变品牌横幅（应用图标、眉题、标题、说明）；
+  `RoundedPanel` 是白底圆角卡片；`RoundedButton` 自绘主/次/Ghost 按钮并保留 `Button`
+  的 `AcceptButton` / `CancelButton`、Tab、Space/Enter 与焦点环；`InputShell` 为内部原生
+  `TextBox` 提供圆角外壳、聚焦描边与柔光环；`ToggleSwitch` 继承 `CheckBox`，保留
+  `.Checked` 与空格切换语义。
+- 提示词窗口的两个多行框是 `ScrollableTextBox`（`TextBox` 子类）配 `SlimScrollBar`：
+  `ScrollBars=None` 避免系统经典滚动条，滚轮由控件自己转换成 `EM_LINESCROLL`，
+  细滚动条通过 `EM_GETLINECOUNT` / `EM_GETFIRSTVISIBLELINE` 计算滑块并支持拖动、点击轨道；
+  文本选择、复制、Tab、换行与 `MaxLength` 仍是原生 TextBox 行为。模板为空时只在帮助行
+  就地提示并保持窗口打开，不弹 `MessageBox`；恢复默认模板或继续输入后复位。
+- 快捷键窗口把两个录制输入框放进 `InputShell`，录制、清空、恢复默认、校验和保存逻辑不变；
+  状态行位于「录制小贴士」卡片下方，不会因错误文案变长被裁切。`HotkeyCaptureBox` 仍在
+  原生输入框内部负责提前接管按键。
+- 三个窗口使用原生标题栏（统一应用图标）并设置 `AutoScaleDimensions = 96x96` +
+  `AutoScaleMode.Dpi`；自绘圆角、描边、开关与滚动条按 `DeviceDpi` 缩放。已用
+  PerMonitorV2 / 125% 逐张检查三窗口布局；未实现深色主题或主题切换。
+
 ## 右下角弹窗通知开关（托盘设置）
 
 托盘右键菜单的 **「托盘设置…」** 打开 `TraySettingsDialog`
-（`bridge/src/FushiStudyBridge.App/TraySettingsDialog.cs`），其中只有「显示右下角弹窗通知」开关。
+（`bridge/src/FushiStudyBridge.App/TraySettingsDialog.cs`），其中只有「显示右下角弹窗通知」药丸开关
+与实时状态、说明文字（仍是单个 `showBalloonNotifications` 布尔值）。
 保存时由 `TrayApplicationContext.ShowTraySettings()` 把 `showBalloonNotifications` 写入
 `settings.json`、替换内存设置；`WinFormsUiBridge` 在调用 `NotifyIcon.ShowBalloonTip` 前读取该设置：
 关闭时跳过气泡并写 DEBUG 日志（`右下角弹窗通知已关闭，跳过气泡通知。`），

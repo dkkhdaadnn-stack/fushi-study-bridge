@@ -276,8 +276,8 @@ internal static class Program
             if (stage == "begin" || stage == "next")
             {
                 var fg = GetForegroundWindow();
-                Console.WriteLine($"foreground={fg} form={form.Handle} activeWindow={form.ActiveControl?.Handle} ours={fg == form.Handle || fg == form.ActiveControl?.Handle}");
-                if (fg != form.Handle && fg != form.ActiveControl?.Handle)
+                Console.WriteLine($"foreground={fg} form={form.Handle} activeWindow={form.ActiveControl?.Handle} ours={fg == form.Handle}");
+                if (fg != form.Handle)
                 {
                     timer.Stop();
                     Console.WriteLine("ABORT: could not bring probe dialog to foreground; no keys sent");
@@ -366,7 +366,7 @@ internal static class Program
                 foreach (var c in cases)
                 {
                     type.GetMethod("BeginRecording", flags)!.Invoke(form, new object[] { 1 });
-                    var box = form.ActiveControl!;
+                    var box = form.Controls.Find("contextHotkeyBox", true)[0];
                     var msg = Message.Create(box.Handle, 0x0100, new IntPtr((int)c.KeyData), IntPtr.Zero);
                     var args = new object[] { msg, c.KeyData };
                     var handled = (bool)processCmdKey.Invoke(box, args)!;
@@ -380,7 +380,7 @@ internal static class Program
 
                 // 只有修饰键：不应录制完成；随后按 K 应得到 Ctrl+K。
                 type.GetMethod("BeginRecording", flags)!.Invoke(form, new object[] { 1 });
-                var active = form.ActiveControl!;
+                var active = form.Controls.Find("contextHotkeyBox", true)[0];
                 var ctrlMsg = Message.Create(active.Handle, 0x0100, new IntPtr((int)Keys.ControlKey), IntPtr.Zero);
                 processCmdKey.Invoke(active, new object[] { ctrlMsg, Keys.Control | Keys.ControlKey });
                 var target = (int)type.GetField("_recordingTarget", flags)!.GetValue(form)!;
@@ -409,7 +409,7 @@ internal static class Program
     private static void SendChord(byte[] keys, bool queued = false)
     {
         var state = (byte[])_savedState.Clone();
-        var active = _form?.ActiveControl?.Handle ?? IntPtr.Zero;
+        var active = _form?.Controls.Find("contextHotkeyBox", true).FirstOrDefault()?.Handle ?? IntPtr.Zero;
         if (active == IntPtr.Zero)
         {
             Console.WriteLine("no focused control handle on form; abort");
