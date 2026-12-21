@@ -1,7 +1,7 @@
 ﻿# Fushi Study Bridge — published-exe smoke test (Windows PowerShell 5.1+)
 # 启动 publish\FushiStudyBridge.exe（隔离 --data-dir、临时端口、不常用的热键），
 # 通过向应用自己的隐藏热键窗口 PostMessage(WM_HOTKEY) 触发同一条热键路径，
-# 验证：首次生成设置 → 真实 fushi_cli 只读读取 → 剪贴板回退 → WebSocket 配对 → prompt 投递 → result 通知 → 通知开关关闭/开启。
+# 验证：首次生成设置 → 真实 fushi_cli 只读读取 → 剪贴板回退 → WebSocket 配对 → prompt 投递 → result 通知。
 # 只读调用本机 Fushi；不启动额外 Fushi；不改 Fushi 数据；只在本仓库 .smoke-data 下写入。
 param(
     [string]$Exe = (Join-Path (Split-Path -Parent $PSScriptRoot) 'publish\FushiStudyBridge.exe'),
@@ -183,7 +183,7 @@ try {
     $ready = Receive-WsText $ws
     $readyObj = $ready | ConvertFrom-Json
     if ($readyObj.type -ne 'ready' -or $readyObj.server -ne 'FushiStudyBridge') { throw "ready 消息异常：$ready" }
-    Send-WsText $ws '{"type":"hello","version":"0.2.0"}'
+    Send-WsText $ws '{"type":"hello","version":"0.3.0"}'
     Wait-LogContains $logPath '扩展已连接' 8
     Send-WsText $ws '{"type":"ping"}'
     $pong = Receive-WsText $ws
@@ -229,30 +229,6 @@ try {
     $pong2 = Receive-WsText $ws
     if ($pong2 -ne '{"type":"pong"}') { throw 'result 后连接不再正常响应 pong。' }
     Write-Host '   PASS ack/result logged (state=sent), ping→pong still works'
-
-    # ---------- 8b) 通知开关：关闭后跳过气泡；开启后恢复；均写入 settings.json ----------
-    Write-Step '8b) set-notifications off/on persists and suppresses bottom-right balloons'
-    Send-WsText $ws '{"type":"set-notifications","enabled":false}'
-    Wait-LogContains $logPath '扩展更新通知偏好：右下角弹窗通知已关闭' 8
-    $savedOff = Get-Content -LiteralPath $settingsPath -Raw -Encoding utf8 | ConvertFrom-Json
-    if ($savedOff.showBalloonNotifications -ne $false) { throw '关闭通知开关后未写入 settings.json。' }
-
-    Start-Sleep -Milliseconds 550
-    Post-Hotkey 1
-    $promptWhileOffRaw = Receive-WsText $ws 15000
-    $promptWhileOff = $promptWhileOffRaw | ConvertFrom-Json
-    if ($promptWhileOff.type -ne 'prompt') { throw "通知关闭状态下的热键没有产生 prompt：$($promptWhileOffRaw.Substring(0, [Math]::Min(160, $promptWhileOffRaw.Length)))" }
-    Send-WsText $ws (@{ type = 'result'; id = [string]$promptWhileOff.id; ok = $true; state = 'sent'; detail = '' } | ConvertTo-Json -Compress)
-    Wait-LogContains $logPath '右下角弹窗通知已关闭，跳过气泡通知' 8
-    Write-Host '   PASS off: saved to settings.json and result balloon suppressed'
-
-    Send-WsText $ws '{"type":"set-notifications","enabled":true}'
-    Wait-LogContains $logPath '扩展更新通知偏好：右下角弹窗通知已开启' 8
-    $savedOn = Get-Content -LiteralPath $settingsPath -Raw -Encoding utf8 | ConvertFrom-Json
-    if ($savedOn.showBalloonNotifications -ne $true) { throw '重新开启通知开关后未写入 settings.json。' }
-    Send-WsText $ws '{"type":"ping"}'
-    if ((Receive-WsText $ws) -ne '{"type":"pong"}') { throw '通知开关切换后 WebSocket 不再响应 pong。' }
-    Write-Host '   PASS on: saved to settings.json, balloons re-enabled, WebSocket healthy'
 
     $finalLog = Get-LogText $logPath
     if ($finalLog.Contains($cueLine)) { throw '最终日志中出现了字幕原文！' }

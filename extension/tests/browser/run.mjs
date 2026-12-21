@@ -170,10 +170,6 @@ async function optionsUi() {
       inputValue: el('bridgeUrlInput').value,
       inputType: el('bridgeUrlInput').type,
       focusChecked: el('focusDeepSeek').checked,
-      notifyChecked: el('showBalloonNotifications').checked,
-      notifyDisabled: el('showBalloonNotifications').disabled,
-      notifySaveState: el('notifySaveState').textContent,
-      notifyHeading: el('notifyHeading').textContent,
       statusErrorHidden: el('statusError').hidden,
       statusErrorText: el('statusErrorText').textContent
     };
@@ -386,9 +382,6 @@ async function runSuite() {
     assert.equal(ui.status, '尚未配置');
     assert.equal(ui.inputValue, '');
     assert.equal(ui.focusChecked, true);
-    assert.equal(ui.notifyHeading, '右下角弹窗通知');
-    assert.equal(ui.notifyChecked, true, 'notification switch should default to on');
-    assert.equal(ui.notifySaveState, '');
     assert.equal(ui.fieldErrorHidden, true);
     log('options page shows:', JSON.stringify({ status: ui.status, detail: ui.detail }));
   });
@@ -426,15 +419,13 @@ async function runSuite() {
     await waitFor(() => ctx.serverA.helloCount >= 1, { timeout: 12000, label: 'hello after options save' });
     const client = ctx.serverA.connections[ctx.serverA.connections.length - 1];
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.2.0');
+    assert.equal(client.hello.version, '0.3.0');
     assert.equal(client.messages[0].type, 'hello', 'hello must be the first frame after connect');
-    const initialPref = await ctx.serverA.waitForMessage((m) => m && m.type === 'set-notifications', { timeout: 5000, label: 'initial set-notifications' });
-    assert.equal(initialPref.enabled, true, 'default notification preference should be synced after hello');
     assert.equal(await getStoredBridgeUrl(), ctx.serverA.url, 'stored URL should be trimmed/normalized');
     assert.equal(parseBridgeUrl(await getStoredBridgeUrl()).ok, true);
 
     const state = await waitForPublic((s) => s.connection.status === 'connected' && s.connection.server === 'FushiStudyBridge', { timeout: 8000, label: 'connected + ready' });
-    assert.equal(state.connection.serverVersion, '0.2.0');
+    assert.equal(state.connection.serverVersion, '0.3.0');
     assert.equal(state.connection.urlMasked.includes('…'), true, 'masked URL must hide the token');
     assert.equal(state.connection.urlMasked.includes(ctx.serverA.token), false);
     assert.equal(await getBadgeText(), 'ON');
@@ -470,45 +461,6 @@ async function runSuite() {
     await waitForOptionsStatus('已连接', { timeout: 5000 });
     assert.equal(await getBadgeText(), 'ON');
     log('fresh server A connection:', ctx.serverA.connections[ctx.serverA.connections.length - 1].id);
-  });
-
-  /* T2c: 右下角弹窗通知 toggle is saved, synced over WebSocket, and re-sent after reconnect */
-  await step('T2c options: notification switch off/on is saved, sent over WebSocket, and resent after reconnect', async () => {
-    const helloCountBefore = ctx.serverA.helloCount;
-    await ctx.browser.evaluate(ctx.options.sessionId, "document.getElementById('showBalloonNotifications').click(); true");
-    const offFrame = await ctx.serverA.waitForMessage((m) => m && m.type === 'set-notifications' && m.enabled === false, { timeout: 5000, label: 'set-notifications false' });
-    assert.equal(offFrame.enabled, false);
-    assert.equal(ctx.serverA.helloCount, helloCountBefore, 'changing the notification switch must not reconnect the WebSocket');
-    const storedOff = await ctx.sw.evaluate("chrome.storage.local.get(['fsbSettings']).then((x) => x.fsbSettings || {})");
-    assert.equal(storedOff.showBalloonNotifications, false, 'switch off must persist to fsbSettings');
-    assert.equal(storedOff.focusDeepSeek, true, 'switch off must not reset focusDeepSeek');
-    const uiOff = await waitFor(async () => {
-      const value = await optionsUi();
-      return value.notifyChecked === false && /已关闭并保存/.test(value.notifySaveState) ? value : null;
-    }, { timeout: 4000, label: 'notification switch off UI state' });
-    assert.match(uiOff.notifySaveState, /已关闭并保存/);
-    assert.equal(await getBadgeText(), 'ON');
-
-    // Reconnect with the same pairing URL → hello + saved false preference are sent again.
-    await optionsClick('saveButton');
-    await waitFor(() => ctx.serverA.helloCount >= helloCountBefore + 1, { timeout: 12000, label: 'reconnect for notification preference' });
-    const resent = await ctx.serverA.waitForMessage((m) => m && m.type === 'set-notifications' && m.enabled === false, { timeout: 5000, label: 'set-notifications false after reconnect' });
-    assert.equal(resent.enabled, false);
-    await waitForOptionsStatus('已连接', { timeout: 5000 });
-
-    // Toggle back on → true is persisted and sent to the assistant.
-    await ctx.browser.evaluate(ctx.options.sessionId, "document.getElementById('showBalloonNotifications').click(); true");
-    const onFrame = await ctx.serverA.waitForMessage((m) => m && m.type === 'set-notifications' && m.enabled === true, { timeout: 5000, label: 'set-notifications true' });
-    assert.equal(onFrame.enabled, true);
-    const storedOn = await ctx.sw.evaluate("chrome.storage.local.get(['fsbSettings']).then((x) => x.fsbSettings || {})");
-    assert.equal(storedOn.showBalloonNotifications, true, 'switch on must persist to fsbSettings');
-    assert.equal(storedOn.focusDeepSeek, true, 'switch on must not reset focusDeepSeek');
-    const uiOn = await waitFor(async () => {
-      const value = await optionsUi();
-      return value.notifyChecked === true && /已开启并保存/.test(value.notifySaveState) ? value : null;
-    }, { timeout: 4000, label: 'notification switch on UI state' });
-    assert.match(uiOn.notifySaveState, /已开启并保存/);
-    log('notification preference synced:', JSON.stringify({ off: offFrame.enabled, on: onFrame.enabled, focusPreserved: storedOn.focusDeepSeek }));
   });
 
   /* T3: popup shows connected state, masked URL, no error, screenshot */
@@ -1067,7 +1019,7 @@ async function runSuite() {
     assert.ok(ctx.serverA.connections.length > connsBefore, 'a fresh connection should exist');
     const client = ctx.serverA.latest;
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.2.0');
+    assert.equal(client.hello.version, '0.3.0');
     assert.equal(client.messages[0].type, 'hello');
     assert.ok(badgesSeen.has('!') || badgesSeen.has('…'), 'badge should briefly show a non-ON reconnect state; saw: ' + Array.from(badgesSeen).join(','));
     log('badge values seen during reconnect:', Array.from(badgesSeen).join(' '));

@@ -1,6 +1,6 @@
 # 合规、隐私与使用边界
 
-> 最后更新：2026-12-21（v0.2.0）  
+> 最后更新：2026-12-21（v0.3.0）  
 > 本文是 [README](../README.md) 与 [SECURITY.md](../SECURITY.md) 的补充；如有不一致，以 README 的许可声明与 MIT LICENSE 文本为准。
 
 ## 1. 项目定位
@@ -26,10 +26,10 @@ Fushi Study Bridge（下称“本项目”）是一个**非官方、个人学习
 |---|---|---|
 | 当前字幕与上下文 | 本机内存 | 由 Fushi 只读 CLI 返回的 `cue` 与字幕文件只读解析；按热键时才读取 |
 | 拼好的提示词 | 本机内存 → 回环 WebSocket → 你已登录的 DeepSeek 页面 | 不会上传到作者或第三方服务器 |
-| `settings.json`（port、配对 token、热键、提示词模板等） | `%LOCALAPPDATA%\FushiStudyBridge\settings.json` | 只存在本机；请勿分享（token 是本地配对密钥） |
+| `settings.json`（port、配对 token、热键、提示词模板、右下角弹窗通知开关等） | `%LOCALAPPDATA%\FushiStudyBridge\settings.json` | 只存在本机；请勿分享（token 是本地配对密钥） |
 | 日志 | `%LOCALAPPDATA%\FushiStudyBridge\logs\bridge.log` | 不含字幕正文、prompt 正文和 token；可能包含字幕文件名与字符数等元数据。分享日志前请自行检查/脱敏 |
 | 扩展的配对地址与设置 | `chrome.storage.local`（Edge 扩展隔离存储） | 包含回环配对地址（含 token）；不读取 Cookie/密码/浏览历史 |
-| 「右下角弹窗通知」开关 | 扩展 `chrome.storage.local` 的 `fsbSettings.showBalloonNotifications` + 助手 `settings.json` 的同名布尔值 | 仅一个本机显示偏好；连接时通过回环 WebSocket 同步，不包含任何账号/字幕内容 |
+| 「右下角弹窗通知」开关 | 仅助手 `settings.json` 的 `showBalloonNotifications` | 只在本机托盘菜单「托盘设置…」中修改与保存；不进入浏览器扩展、不经过 WebSocket，也不包含任何账号/字幕内容 |
 | 剪贴板 | 本机 | 仅当你触发且扩展未连接时，把提示词放进剪贴板；以及“复制配对地址”菜单动作 |
 | 公开测试证据 | 仓库 `*tests*`、`docs/` | 本机用户名、绝对路径和真实字幕文件名已用占位符替换；不含 token 或真实账号信息 |
 

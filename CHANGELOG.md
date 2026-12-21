@@ -2,6 +2,28 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.3.0] - 2026-12-21
+
+### 变更：通知开关迁移到托盘设置
+
+- **「右下角弹窗通知」从浏览器扩展设置页迁移到托盘助手**：托盘右键菜单新增 **「托盘设置…」**，打开 `TraySettingsDialog`，其中可开启或关闭右下角气泡通知。
+- 保存后写回本机 `settings.json` 的 `showBalloonNotifications`（默认 `true`）并立即生效；无需重启或重新配对。关闭时所有 `ShowBalloonTip` 气泡跳过，但日志、托盘菜单状态及扩展 popup / 设置页的「最近错误」仍保留。
+- 扩展设置页恢复为只负责配对地址与「发送时切换到 DeepSeek 标签页」；不再显示、保存或发送通知选项。扩展协议删除 `set-notifications`，`fsbSettings.showBalloonNotifications` 不再被读取。
+- 协议版本 0.3.0 仅保留 `hello` / `ping` / `pong` / `ack` / `result` / `prompt` / `ready`。0.3.0 助手收到 0.2.0 扩展遗留的 `set-notifications` 时按未知 `type` 忽略，不报错、不改变托盘设置。
+- 0.2.0 已保存在 `settings.json` 的 `showBalloonNotifications` 会原样保留，升级后可在「托盘设置…」中修改。
+
+### 升级说明
+
+- 推荐下载 v0.3.0 完整包；或退出托盘助手 → 替换 exe 与 `extension/` → 启动助手 → 在 `edge://extensions` 重新加载扩展。
+- 升级后扩展里不再有通知开关，请到托盘菜单 **「托盘设置…」** 修改；旧版 0.2.0 扩展连接 0.3.0 助手仍可用，但它发的通知偏好消息不会再被处理。
+
+### 测试与验证
+
+- 托盘助手：**96 项**中 94 passed + 2 skipped（未启用 `--live`；2 项 LIVE 只读测试需要 Fushi 正在播放视频，本次环境未播放），0 failed；新增托盘设置窗口 `TraySettingsProbe` 与更新后的托盘菜单/设置窗口截图。
+- 扩展：**83 passed** 单元/契约/静态测试；隔离 Edge 浏览器测试 **25 passed**（通知开关相关 UI、存储与协议测试已随功能移除）。
+- 联合端到端：**13 项检查全过**（真实 0.3.0 发布 exe + 0.3.0 扩展 + 本地 mock DeepSeek）。
+- 发布物：exe `137,051,767` 字节，SHA-256 `23e11e394995a4fdfe9cf8b3ed1c11ae6edd052cd09aee593798990dd31918bd`；扩展 zip 更新为 `v0.3.0`；完整包与校验和见 Release 附件。
+
 ## [0.2.0] - 2026-12-21
 
 ### 新增
@@ -70,6 +92,7 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.2.0
 [0.1.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.1.0

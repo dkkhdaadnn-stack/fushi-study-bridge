@@ -63,6 +63,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             reload: () => { _ = ReloadSettingsAsync(); },
             promptEditor: ShowPromptEditor,
             hotkeyEditor: ShowHotkeyEditor,
+            traySettings: ShowTraySettings,
             exit: () =>
             {
                 ShutdownCore();
@@ -81,7 +82,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _server = new BridgeWebSocketServer(_logger);
         _server.ConnectionStateChanged += OnServerConnectionStateChanged;
-        _server.MessageReceived += OnServerMessage;
         _client = new FushiClient(_logger);
         _orchestrator = new BridgeOrchestrator(() => _settings, _client, _server, _ui, _logger);
         _hotkeys = new HotkeyManager(_logger);
@@ -169,48 +169,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void OnServerConnectionStateChanged()
     {
         _ui.Post(UpdateConnectionUi);
-    }
-
-    private void OnServerMessage(BridgeInboundMessage message)
-    {
-        if (message.Kind != BridgeInboundKind.SetNotifications)
-        {
-            return;
-        }
-
-        var enabled = message.Enabled;
-        _ui.Post(() => ApplyNotificationPreference(enabled));
-    }
-
-    /// <summary>扩展设置页的“右下角弹窗通知”开关：写回 settings.json 并立即生效。</summary>
-    private void ApplyNotificationPreference(bool? enabled)
-    {
-        if (_shutdown)
-        {
-            return;
-        }
-
-        if (enabled is not bool value)
-        {
-            _logger.Warn("收到无效的通知偏好消息（enabled 缺失或不是布尔值），已忽略。");
-            return;
-        }
-
-        if (_settings.ShowBalloonNotifications == value)
-        {
-            _logger.Debug($"通知偏好未变化：右下角弹窗通知已{(value ? "开启" : "关闭")}。");
-            return;
-        }
-
-        var updated = _settings.Clone();
-        updated.ShowBalloonNotifications = value;
-        var saved = _store.Save(updated, out var error);
-        _settings = updated;
-        _logger.Info($"扩展更新通知偏好：右下角弹窗通知已{(value ? "开启" : "关闭")}（saved={saved}）。");
-        if (!saved)
-        {
-            _logger.Warn("保存通知偏好失败（本次会话仍生效）：" + (error ?? "未知错误"));
-        }
     }
 
     private void UpdateConnectionUi()
@@ -420,6 +378,53 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    /// <summary>托盘菜单“托盘设置…”：目前包含“右下角弹窗通知”开关；保存后写回 settings.json 并立即生效。</summary>
+    private void ShowTraySettings()
+    {
+        if (_shutdown)
+        {
+            return;
+        }
+
+        try
+        {
+            using var dialog = new TraySettingsDialog(_settings.ShowBalloonNotifications);
+            if (dialog.ShowDialog() != DialogResult.OK)
+            {
+                _logger.Debug("托盘设置对话框已取消。");
+                return;
+            }
+
+            var wasEnabled = _settings.ShowBalloonNotifications;
+            var enabled = dialog.ShowBalloonNotificationsValue;
+            var updated = _settings.Clone();
+            updated.ShowBalloonNotifications = enabled;
+            if (!_store.Save(updated, out var error))
+            {
+                _ui.ShowBalloon(
+                    "托盘设置保存失败",
+                    error ?? $"未能写入 settings.json，请检查数据目录权限后重试：{_dataDir}",
+                    BridgeBalloonKind.Error);
+                return;
+            }
+
+            _settings = updated;
+            _logger.Info($"托盘设置已保存：右下角弹窗通知={(enabled ? "开启" : "关闭")}（changed={wasEnabled != enabled}）。");
+            if (enabled)
+            {
+                _ui.ShowBalloon(
+                    "托盘设置已保存",
+                    wasEnabled ? "设置已保存，右下角弹窗通知保持开启。" : "右下角弹窗通知已开启。",
+                    BridgeBalloonKind.Info);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("打开或保存托盘设置失败", ex);
+            _ui.ShowBalloon("托盘设置失败", "打开或保存托盘设置时出错，详情见日志。", BridgeBalloonKind.Error);
+        }
+    }
+
     private async Task ReloadSettingsAsync()
     {
         if (_shutdown || _reloading)
@@ -527,7 +532,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         try
         {
-            _server.MessageReceived -= OnServerMessage;
             _orchestrator.Dispose();
         }
         catch

@@ -231,7 +231,7 @@ public sealed class SettingsStore
                     }
                 }
 
-                // showBalloonNotifications（扩展设置页的“右下角弹窗通知”开关；缺省开启）
+                // showBalloonNotifications（托盘菜单“托盘设置…”里的“右下角弹窗通知”开关；缺省开启）
                 if (TryGetProperty(root, "showBalloonNotifications", out var showBalloonElement))
                 {
                     if (showBalloonElement.ValueKind is JsonValueKind.True or JsonValueKind.False)

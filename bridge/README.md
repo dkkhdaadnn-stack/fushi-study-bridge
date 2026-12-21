@@ -15,14 +15,14 @@
 
 | 路径 | 说明 |
 |---|---|
-| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.2.0 为 137,049,207 字节，SHA-256 `f09c183deb4e1a33024f0f6420cecf733703ffd3dbbf02790481f704a123796a`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
+| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.3.0 为 137,051,767 字节，SHA-256 `23e11e394995a4fdfe9cf8b3ed1c11ae6edd052cd09aee593798990dd31918bd`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
 | `src/FushiStudyBridge.Core/` | 核心类库（net6.0，无第三方 NuGet 依赖）：设置、CLI 发现/读取、字幕解析/上下文、Prompt、热键解析、WebSocket 服务、Orchestrator、日志 |
 | `src/FushiStudyBridge.App/` | WinForms 托盘应用（net6.0-windows）：NotifyIcon、菜单、全局热键、剪贴板、气泡、单实例 |
 | `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（96 个用例，含 2 个可选实况测试） |
 | `tests/FakeFushiCli/` | 测试用假 `fushi_cli`（环境变量切换成功/各类失败/超时/参数回显） |
 | `tests/smoke.ps1` | 对**发布产物**的端到端冒烟脚本（Windows PowerShell 5.1+） |
-| `tests/test-results.txt` | 0.2.0 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
-| `tests/smoke-results.txt` | v0.1.0 发布产物实机冒烟输出（ALL CHECKS PASSED；0.2.0 脚本已加通知开关步骤） |
+| `tests/test-results.txt` | 0.3.0 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
+| `tests/smoke-results.txt` | v0.1.0 发布产物实机冒烟输出（ALL CHECKS PASSED） |
 | `tests/smoke-bridge.log` | 冒烟时应用写出的真实日志（已核对不含字幕原文/token） |
 | `tests/smoke-hotkey-conflict.log` | 冒烟第 10 步“重复热键 → 1409 警告但不崩溃”的真实日志 |
 
@@ -100,6 +100,7 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 | 重新加载设置 | 重新读取 `settings.json`，重新注册热键；port/token 变化或服务未启动时重启 WebSocket 服务；结果气泡提示 |
 | 自定义提示词… | 打开编辑器修改提示词模板（预览、保存、恢复默认模板）；保存立即生效 |
 | 自定义快捷键… | 打开快捷键编辑器：点击「录制」后直接按组合键，可清除（禁用）、恢复默认；保存后立即重新注册 |
+| 托盘设置… | 打开 `TraySettingsDialog`：目前包含「显示右下角弹窗通知」开关；保存后写回 `settings.json` 并立即生效 |
 | 退出 | 注销两个热键 → 停止 WebSocket 服务 → 隐藏托盘图标 → 写日志退出 |
 
 菜单是自绘的无边框圆角浮层（`TrayMenu.cs`）：顶部状态头带应用图标、状态圆点与版本号；每个动作带矢量图标，发送项右侧显示当前热键徽标；悬停行浅蓝高亮（退出为浅红），支持 `↑`/`↓`/`Enter`/`Esc` 键盘操作，点击外部自动关闭。右键托盘图标（`^` 隐藏图标面板里的 F）弹出；菜单靠近光标并自动避开屏幕边缘。
@@ -144,9 +145,8 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 1. 右键托盘图标 → **复制配对地址**（或读取 `settings.json` 的 `port` + `token` 自行拼接）：
    `ws://127.0.0.1:47831/ws?token=<32+ 位十六进制 token>`
 2. 粘贴到扩展选项/弹窗的“连接地址”，扩展保存进 `chrome.storage.local.bridgeUrl`。
-3. 扩展连上后立刻发 `{"type":"hello","version":"0.2.0"}`；服务器把该连接标记为“已连接扩展”，
-   tooltip 变为 `已连接扩展`。随后扩展发送 `{"type":"set-notifications","enabled":<bool>}` 同步设置页的“右下角弹窗通知”开关。
-   扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
+3. 扩展连上后立刻发 `{"type":"hello","version":"0.3.0"}`；服务器把该连接标记为“已连接扩展”，
+   tooltip 变为 `已连接扩展`。扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
 4. 若改了 `port` 或 `token`（包括因无效 token 被重新生成），需在托盘重新“复制配对地址”并更新扩展。
 
 安全约束：
@@ -215,7 +215,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 | `contextBefore` | int | `1` | 前 N 条，钳制到 `0–10`（越界 → 调整 + 警告） |
 | `contextAfter` | int | `1` | 后 N 条，钳制到 `0–10` |
 | `focusDeepSeek` | bool | `false` | 仅保留字段（协议说明：扩展选项，助手不使用），读入并原样写回 |
-| `showBalloonNotifications` | bool | `true` | 是否显示右下角气泡通知；由扩展设置页的「右下角弹窗通知」开关通过 `set-notifications` 更新并写回 |
+| `showBalloonNotifications` | bool | `true` | 是否显示右下角气泡通知；由托盘菜单「托盘设置…」窗口维护并保存 |
 | `promptTemplate` | string | 默认中文精读模板 | 空/空白/非字符串 → 默认模板 + 警告 |
 
 生成规则与健壮性：
@@ -228,7 +228,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 - 写入是原子的：先写 `settings.json.tmp`，再替换 `settings.json`；UTF-8 无 BOM、缩进、中文不转义。
 - 编辑后点托盘“重新加载设置”即可，不必重启：热键总是重新注册；`port`/`token` 变化或服务未运行会重启服务。
 
-`showBalloonNotifications` 保存失败时会在日志中记录警告，但本次会话仍按新值生效；扩展下次重连会再次同步。该开关只影响托盘气泡，不改变日志、托盘菜单状态或扩展的最近错误显示。
+`showBalloonNotifications` 只保存在托盘助手的 `settings.json`，不进入浏览器扩展，也不通过 WebSocket 传输。在「托盘设置…」里保存成功后才替换内存设置；保存失败会气泡/日志提示且不改当前值。该开关只影响托盘气泡，不改变日志、托盘菜单状态或扩展的最近错误显示。旧 `settings.json` 缺少该字段时按 `true` 处理并补写；非布尔值回退 `true` 并给出警告。
 - 环境变量：
   - `FUSHI_STUDY_BRIDGE_DATA_DIR` = 数据目录（被 `--data-dir` 覆盖）；
   - `FUSHI_STUDY_BRIDGE_FUSHI_CLI` = CLI 路径（被 `fushiCliPath` 覆盖，优先于注册表/常见目录）。
@@ -348,8 +348,8 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
   WS `ping`→`pong`（原 payload）、`pong` 忽略、`close` 校验并回显；服务端发出的文本帧一律 FIN、不掩码。
 - 协议错误：未掩码 / RSV 置位 / 未知 opcode / 非法控制帧 / 非法分片 → `1002`；二进制 → `1003`；非法 UTF-8 → `1007`；过大 → `1009`。
   错误连接只影响自己，accept 循环继续，可立即重连。
-- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.2.0"}`（未掩码）。
-- 应用层：`hello`（标记已连接扩展；重复 hello 无害）、`ping`→`{"type":"pong"}`、`ack`/`result`/`set-notifications` 通知上层；
+- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.3.0"}`（未掩码）。
+- 应用层：`hello`（标记已连接扩展；重复 hello 无害）、`ping`→`{"type":"pong"}`、`ack`/`result` 通知上层；
   未知 type / 非法 JSON / 非对象忽略（记 WARN/DEBUG）。
 - **prompt 投递**：只投递给 `hello` 过且未关闭的连接，按 `ConnectedAt` 选**最近**的一条；若发送失败再试其他 hello 连接；
   一个都没有/全部失败 → 返回 false → 上层复制剪贴板。**不排队**，旧连接不会收到发给新连接的 prompt。
@@ -386,6 +386,7 @@ bridge/
 │  ├─ Program.cs               入口/单实例/异常兜底
 │  ├─ TrayApplicationContext.cs 托盘菜单/设置重载/服务生命周期/气泡
 │  ├─ TrayMenu.cs              自绘圆角右键菜单（状态头/图标/热键徽标/键盘操作）
+│  ├─ TraySettingsDialog.cs    托盘设置窗口（右下角弹窗通知开关）
 │  ├─ HotkeyManager.cs         隐藏 NativeWindow + RegisterHotKey/UnregisterHotKey
 │  ├─ WinFormsUiBridge.cs      UI 线程 marshal/气泡/STA 剪贴板
 │  └─ TrayIconFactory.cs       运行时绘制图标
@@ -396,6 +397,8 @@ bridge/
    ├─ test-results.txt         最终测试输出
    ├─ smoke-results.txt / smoke-bridge.log
    ├─ TrayMenuProbe/           托盘菜单离屏预览探针与 tray-menu-preview*.png
+   ├─ TraySettingsProbe/       托盘设置窗口探针与 tray-settings-preview.png
+   └─ tray-settings-evidence.txt 0.3.0 托盘设置真实路径/气泡门控集成验证记录
 ```
 
 ---
@@ -419,15 +422,15 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 ```
 
 测试运行器是自包含 Console 程序（无 xUnit/NUnit 依赖），任一失败返回非零退出码。
-`tests/test-results.txt` 保存了 0.2.0 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
+`tests/test-results.txt` 保存了 0.3.0 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
 
 ### 13.2 最终结果（2026-12-21）
 
 - `dotnet build FushiStudyBridge.sln -c Release`：**0 warning / 0 error**。
-- 0.2.0 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
+- 0.3.0 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
 - LIVE 实况测试需 Fushi 正在运行并打开带字幕的视频；本次发布前环境未在播放视频，因此这两项跳过。v0.1.0 的实机 LIVE 结果仍为 2/2（只读读取与上下文逻辑未变）。
-- 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；0.2.0 已为脚本补充通知开关步骤，需在 Fushi 播放视频时重跑。
-- 0.2.0 通知开关由联合端到端（真实 0.2.0 exe + 真实扩展）与隔离 Edge 浏览器测试验证，见 §13.4。
+- 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；脚本需要 Fushi 正在播放带字幕的视频。
+- 0.3.0 托盘设置窗口由 `TraySettingsProbe`、`TrayMenuProbe` 与设置读写/实时生效验证覆盖，见 §13.4。
 
 ### 13.3 覆盖范围（96 用例）
 
@@ -443,18 +446,24 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 | Hotkey（6） | 默认组合；别名/大小写/顺序/规范文本；A–Z、0–9、F1–F24、全部命名键虚拟键码；非法语法 20 种；`MOD_NOREPEAT`/record 相等；按键码→规范文本（含单个 Ctrl/Alt/Shift + 编辑快捷键）与设置校验 |
 | Locator（5） | 配置 > env > 注册表 > 程序目录 > 常见目录 > PATH；缺失显式路径警告回退；全找不到可展示错误；引号/目录/自定义 exe 名/非法路径 |
 | FushiClient（9） | 固定参数与 2.5s 超时；真实形状 JSON 解析；active/ready/空 cue 错误；非法/非对象/噪声/BOM/数字字符串；退出码 69/3 且不泄露 stdout；假 CLI 端到端参数顺序与 UTF-8；各错误场景；超时杀进程并恢复；找不到/坏 exe/env 回退 |
-| WebSocket（9） | RFC accept key + 纯函数握手接受/拒绝矩阵；真实 101/未掩码 ready/无扩展；线上 401/404/405/400/426 + 重连；hello/ping→pong/ack/result/`set-notifications`（true/false/缺失/非法）/坏消息忽略；分片+夹 ping+16/64 位长度+跨分片 UTF-8；1002/1003/1007 协议错误；仅 hello 投递最近连接/无排队/重连；keepalive 1001；端口占用/重复启动/重启/仅回环绑定 |
+| WebSocket（9） | RFC accept key + 纯函数握手接受/拒绝矩阵；真实 101/未掩码 ready/无扩展；线上 401/404/405/400/426 + 重连；hello/ping→pong/ack/result/旧版 `set-notifications` 按未知类型忽略/坏消息忽略；分片+夹 ping+16/64 位长度+跨分片 UTF-8；1002/1003/1007 协议错误；仅 hello 投递最近连接/无排队/重连；keepalive 1001；端口占用/重复启动/重启/仅回环绑定 |
 | Orchestrator（8） | 无扩展→剪贴板+气泡+SRT 上下文+不排队+日志隐私；hello 扩展收到 context/current 且不碰剪贴板 + 精确 400ms 去抖；未 hello/停服务回退；CLI 各错误/剪贴板失败/未找到 CLI；before/after=2、`includeContext=false`、字幕缺失、ASS 延迟文本匹配；ack/result 气泡与不记录 detail；超时恢复；默认去抖跨模式 |
 | Logger（4） | 级别/时间戳/换行扁平化/异常摘要；滚动；Null/坏路径不抛；并发 320 行完整 |
 | LIVE（2） | 真实 `fushi_cli` 只读发现+读取（registry → `<Fushi 安装目录>\fushi_cli.exe`，路径已脱敏）；真实 SRT（367 cue）在延迟位置按文本选中当前句并取前后文、构建 prompt（日志无 cue） |
 
 ### 13.4 实况与冒烟证据
 
-**0.2.0 通知开关联合验证（2026-12-21，`tests/joint/`）：** 真实发布 exe + 真实扩展（隔离 headless Edge）+ 本地 mock DeepSeek，15 项检查全过；
-其中真实扩展读取 `fsbSettings.showBalloonNotifications=false` 后，0.2.0 桥接将其写入 `settings.json` 并为 `false`，结果气泡请求在桥接日志中被跳过（`右下角弹窗通知已关闭，跳过气泡通知`），日志仍无字幕/提示词/token。
-浏览器端另验证了开关关→开、storage 持久化、重连后重发，以及切换不触发重连。
+**0.3.0 托盘设置验证（2026-12-21）：**
 
-**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.2.0 本次环境无播放视频而跳过）：**
+- `TraySettingsProbe` 通过反射实例化真实 `TraySettingsDialog`：分别用 `true`/`false` 构造，确认复选框初始值与 `ShowBalloonNotificationsValue` 一致；切换后读取值随之变化；并离屏截图 `tests/TraySettingsProbe/tray-settings-preview.png`。
+- `TrayMenuProbe` 重新渲染含「托盘设置…」入口的菜单截图（`tests/TrayMenuProbe/tray-menu-preview*.png`）；`TrayMenu` 构造器与 `TrayApplicationContext` 接线在本轮构建中通过。
+- 隔离集成验证（见 `tests/tray-settings-evidence.txt`）：真实 `TrayApplicationContext` 经 `ShowTraySettings` 打开真实对话框并点击保存 —— 首次把开关从 true 改为 false，`settings.json` 落盘为 `false`、日志记录“托盘设置已保存：右下角弹窗通知=关闭”；再次打开对话框初始为 false，改为 true 保存后落盘为 `true`、日志记录“开启”。全程使用临时数据目录/空闲端口/不常用热键，结束后退出。
+- 气泡门控实测：使用发布 exe、`showBalloonNotifications=false`、FakeFushiCli 成功 fixture 与 `WM_HOTKEY` 触发剪贴板回退，提示词写入剪贴板；日志出现“右下角弹窗通知已关闭，跳过气泡通知”，且 `settings.json` 保持 `false`。
+- 设置读写另由 `SettingsTests` 的 `showBalloonNotifications` 默认/往返/非法回退/Clone 用例覆盖；`WinFormsUiBridge.ShowBalloon` 在每次调用时读取 `_settings.ShowBalloonNotifications`，关闭时跳过气泡并写 DEBUG 日志。
+- 联合端到端（`tests/joint/`，真实 0.3.0 exe + 0.3.0 扩展 + 本地 mock DeepSeek）：**13/13** 通过，确认移除扩展通知协议后配对、热键、发送与结果回执仍正常；测试的 0.3.0 扩展已不再发送 `set-notifications`。
+- 扩展浏览器测试：**25/25**；扩展设置页恢复为仅配对地址、焦点选项与说明。
+
+**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.3.0 本次环境无播放视频而跳过）：**
 
 - 发现：`registry` → `<Fushi 安装目录>\fushi_cli.exe`（路径已脱敏）；注册表 `InstallLocation` 也命中其安装目录。
 - 真实字幕：`episode.ja.srt`（文件名已脱敏），`format=srt, encoding=utf-8, cues=367`。
@@ -463,7 +472,7 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 - 另一时刻 `positionMs=543009`：`timeIndex=-1`、`chosenIndex=155`、`match=text`。两次都证明字幕延迟/时间轴不同步时上下文仍正确。
 - 过程中仅调用 `fushi_cli.exe video player --json --no-launch` 与 `File.ReadAllBytes`；未写 Fushi 目录/DB/字幕；日志不含字幕原文。
 
-**发布产物冒烟（v0.1.0 记录，`tests/smoke.ps1`，实际启动 `publish\FushiStudyBridge.exe`；0.2.0 脚本已补充通知开关步骤）：**
+**发布产物冒烟（v0.1.0 记录，`tests/smoke.ps1`，实际启动 `publish\FushiStudyBridge.exe`；脚本需 Fushi 正在播放视频）：**
 
 脚本对应用**自己的**隐藏热键窗口 `PostMessage(WM_HOTKEY, …)` 来走真实热键路径（不模拟系统键盘输入），依次验证：
 
@@ -482,8 +491,7 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 10. **热键冲突/重复**：另一个隔离配置里 `hotkey == hotkeyCurrent == Ctrl+Alt+Shift+F9` → 第一个注册成功、第二个以
    `err=1409` 失败并写 WARN 日志“仍可通过托盘菜单触发”；进程不退出，WebSocket 仍在监听
    （`tests/smoke-hotkey-conflict.log`）。
-11. （0.2.0 脚本新增，待有播放视频时重跑）`set-notifications=false` → 写入 `settings.json`、结果气泡在日志中跳过；再发 `true` → 恢复并落盘，连接仍健康。
-12. 结果：v0.1.0 记录 **SMOKE RESULT: ALL CHECKS PASSED**（`tests/smoke-results.txt`）。
+11. 结果：v0.1.0 记录 **SMOKE RESULT: ALL CHECKS PASSED**（`tests/smoke-results.txt`）。
 
 > **验证环境的说明**：本次执行环境对子进程写入 `%TEMP%` / `%LOCALAPPDATA%` 有限制（PowerShell 自身可写，但 .NET 子进程被拒绝）。
 > 因此冒烟脚本使用 `--data-dir` 指向工作区内 `.smoke-data`，并通过环境变量把单文件解压目录与 WinForms 临时 manifest 重定向到该目录；
@@ -523,9 +531,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 ## 15. 已知限制与注意事项
 
 - **仅 Windows x64**；`publish` 为 win-x64 自包含。使用 WinForms 与 Win32 `RegisterHotKey`（不跨平台）。
-- **托盘侧无完整 GUI 设置编辑器**：提示词与快捷键各有对话框，其余改 `settings.json` 后点“重新加载设置”；「右下角弹窗通知」开关在扩展设置页。没有安装器/自动更新/自动开机。
+- **托盘设置**：托盘菜单「托盘设置…」目前只含「显示右下角弹窗通知」开关；提示词与快捷键各有对话框；其余设置改 `settings.json` 后点“重新加载设置”。没有安装器/自动更新/自动开机。
 - **热键可能被占用**（1409 等）：该热键不可用，但另一个热键/托盘菜单仍可用，并会气泡+日志说明；没有自动换键。
-- **托盘通知**依赖 Windows 通知区域；专注助手/通知设置可能把它收进通知中心或不弹；关键错误同时写日志。扩展设置页可关闭全部右下角气泡（`showBalloonNotifications=false`），关闭后日志/托盘状态/扩展最近错误仍在。
+- **托盘通知**依赖 Windows 通知区域；专注助手/通知设置可能把它收进通知中心或不弹；关键错误同时写日志。可在托盘菜单「托盘设置…」关闭全部右下角气泡（`showBalloonNotifications=false`），关闭后日志/托盘状态/扩展最近错误仍在。
 - **剪贴板**需交互式桌面会话；被其它程序占用时会重试（6 次），失败则气泡“未能复制提示词”。无桌面/RDP 断开时托盘不可用。
 - **默认数据目录不可写**时（权限/受限环境）：应用以内存默认值继续运行并警告，但不会持久化设置/token；请用 `--data-dir` 指向可写目录。
 - **`--data-dir` 解析失败**/缺值：使用默认目录并给出启动提示。
@@ -536,7 +544,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 - **旧编码**（无 BOM 的 Shift-JIS/GBK/韩文/Big5 等）是打分启发式，短文本/纯汉字可能判错；UTF-8 与带 BOM 的 UTF-16/32 可靠。
 - **上下文/长度**：`contextBefore/After` 钳制 0–10；prompt 上限 12000 字符（超长安全截断，可能丢尾部上下文/模板尾部）；单条上下文 2000 字符。
 - **单连接投递**：prompt 只发给最近 hello 的连接；多扩展/多窗口时旧连接收不到。没有消息队列；扩展不在线时的热键只复制剪贴板，不补发。
-- **扩展侧**：`focusDeepSeek` 仅保留字段，助手不执行聚焦；通知开关由扩展设置页保存并通过 `set-notifications` 同步，助手不反向读取扩展存储；扩展的排队与错误处理由扩展负责；`result.detail` 仅气泡显示。
+- **扩展侧**：`focusDeepSeek` 仅保留字段，助手不执行聚焦；通知开关只由托盘设置维护，扩展不再保存或发送它；扩展的排队与错误处理由扩展负责；`result.detail` 仅气泡显示。
 - **keepalive**：服务端 20s WS ping、>75s 无任何帧关闭（1001）。不发任何帧也不回 pong 的旧客户端会被判失效；浏览器/扩展按协议会自动 pong。
 - **安全**：无 TLS（仅回环），`ws://` 明文；token 存于设置文件，同用户进程可读；配对地址勿分享。不验证扩展 Origin（认证靠 token）。
 - **日志隐私**：不写字幕正文/提示词/token，但会写**字幕文件名**（可能含作品名）与字符数等元数据；只保留一个 `.1` 滚动文件。
@@ -562,9 +570,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 - [x] 设置：默认 `%LOCALAPPDATA%\FushiStudyBridge\settings.json`；首次生成；port 47831；随机 32 hex token；全部字段默认；`FUSHI_STUDY_BRIDGE_DATA_DIR` 与 `--data-dir`；读取错误不崩并提示；配对 URL 拼接。
 - [x] 全局热键：隐藏 NativeWindow `RegisterHotKey/UnregisterHotKey`；解析 `Ctrl/Alt/Shift/Win` + 常用键；退出注销；失败气泡+日志
   （冒烟第 10 步实测重复配置 → 1409 警告、进程存活、服务可用；退出注销路径见 `HotkeyManager.Dispose`/`ShutdownCore`）。
-- [x] WebSocket：`TcpListener` 仅 127.0.0.1；严格 Upgrade `/ws?token=` + Accept 握手；masked 客户端文本/close/ping/pong/分片；服务端 unmasked 文本；hello/ping→pong/ack/result/`set-notifications`；非阻塞；可重连；异常日志；集成测试。
-- [x] 右下角弹窗通知开关：设置页保存并发送 `set-notifications` → 助手校验、写回 `settings.json` 并立即生效；关闭时 `ShowBalloon` 跳过气泡（日志/托盘状态/扩展错误仍保留）；重连重发、缺省 true、旧版兼容与非法值忽略有测试。
+- [x] WebSocket：`TcpListener` 仅 127.0.0.1；严格 Upgrade `/ws?token=` + Accept 握手；masked 客户端文本/close/ping/pong/分片；服务端 unmasked 文本；hello/ping→pong/ack/result；旧版 `set-notifications` 按未知类型忽略；非阻塞；可重连；异常日志；集成测试。
+- [x] 右下角弹窗通知开关（托盘设置）：托盘菜单「托盘设置…」打开对话框，保存写回 `settings.json` 并立即生效；关闭时 `ShowBalloon` 跳过气泡（日志/托盘状态/扩展错误仍保留）；缺省 true、非法值回退、Clone/往返、探针初始/切换取值有测试；扩展不参与。
 - [x] Orchestrator：非阻塞；读→清洗→上下文→prompt→已 hello 发送，否则 STA 剪贴板+气泡“已复制，可手动粘贴”；错误气泡不弹模态；result `ok=false` 显示 detail；400ms 去抖；日志不写字幕正文。
 - [x] 托盘：运行时绘制图标；自绘圆角右键菜单（顶部连接状态头/版本、图标、热键徽标、↑↓/Enter/Esc 与点击外部关闭、「自定义提示词…」「自定义快捷键…」）；tooltip 连接状态；单实例 Mutex（冒烟第 9 步实测）；日志本地滚动。
-- [x] 构建/测试/publish：Release 0 warn/0 error；0.2.0 非 LIVE **94 passed + 2 skipped**（96 项）；联合端到端 15/15；v0.1.0 实机冒烟 ALL CHECKS PASSED（0.2.0 脚本已补开关步骤）；自包含单文件在 `bridge/publish/`。
+- [x] 构建/测试/publish：Release 0 warn/0 error；0.3.0 非 LIVE **94 passed + 2 skipped**（96 项）；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
 - [x] 只读 Fushi，未启动额外 Fushi，未改 Fushi 数据；未写注册表 Run/开机启动。

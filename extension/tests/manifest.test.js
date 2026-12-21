@@ -50,7 +50,7 @@ function pngSize(rel) {
 test('manifest is Manifest V3, Chinese, and versions agree across manifest/constants/package', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.name, 'Fushi Study Bridge');
-  assert.equal(manifest.version, '0.2.0');
+  assert.equal(manifest.version, '0.3.0');
   assert.equal(manifest.version, C.VERSION);
   assert.equal(manifest.version, pkg.version);
   assert.ok(typeof manifest.description === 'string' && manifest.description.length > 10);
@@ -208,7 +208,7 @@ test('runtime JavaScript contains no cookie/password reading, clipboard APIs, re
 
 test('protocol source contains every message type required by docs/protocol.md', () => {
   const protocol = read('src/shared/protocol.js');
-  for (const type of ['hello', 'ping', 'pong', 'ack', 'result', 'ready', 'prompt', 'set-notifications']) {
+  for (const type of ['hello', 'ping', 'pong', 'ack', 'result', 'ready', 'prompt']) {
     assert.ok(protocol.includes("'" + type + "'"), 'protocol.js should know type ' + type);
   }
   assert.ok(protocol.includes("kind: 'accepted'"));

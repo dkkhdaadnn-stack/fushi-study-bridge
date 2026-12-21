@@ -30,7 +30,7 @@ public sealed class BridgeSettings
 
     public bool FocusDeepSeek { get; set; }
 
-    /// <summary>是否显示 Windows 右下角托盘气泡通知（由扩展设置页同步；默认开启）。</summary>
+    /// <summary>是否显示 Windows 右下角托盘气泡通知（由托盘菜单“托盘设置…”维护；默认开启）。</summary>
     public bool ShowBalloonNotifications { get; set; } = true;
 
     public string PromptTemplate { get; set; } = DefaultPromptTemplate.Text;

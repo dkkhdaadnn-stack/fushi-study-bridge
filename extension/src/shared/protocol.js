@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, T) {
   'use strict';
 
-  var VERSION = (C && C.VERSION) || '0.2.0';
+  var VERSION = (C && C.VERSION) || '0.3.0';
   var TIMING = (C && C.TIMING) || {};
   var formatDetail = T.formatDetail || function (text, fallback, max) {
     var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim() || String(fallback || '未知错误');
@@ -119,15 +119,6 @@
   }
 
   /*
-   * Tell the desktop assistant whether it may show bottom-right balloon
-   * notifications. The extension stores the user's choice and re-sends it
-   * after every (re)connect/hello so the assistant can persist it in settings.json.
-   */
-  function buildSetNotifications(enabled) {
-    return { type: 'set-notifications', enabled: !!enabled };
-  }
-
-  /*
    * Build the protocol `result` frame.
    *   state=sent   -> ok:true,  detail:""
    *   state=queued -> ok:true,  detail:""   (accepted, will be sent later)
@@ -167,7 +158,6 @@
     buildHello: buildHello,
     buildPing: buildPing,
     buildAck: buildAck,
-    buildSetNotifications: buildSetNotifications,
     buildResult: buildResult,
     isPong: isPong,
     isReady: isReady

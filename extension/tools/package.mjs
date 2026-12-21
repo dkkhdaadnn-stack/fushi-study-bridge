@@ -2,7 +2,7 @@
 //
 //   node tools/package.mjs
 //
-// Produces: dist/fushi-study-bridge-extension-v0.2.0.zip
+// Produces: dist/fushi-study-bridge-extension-v0.3.0.zip
 //   archive root: fushi-study-bridge-extension/  (manifest.json directly inside)
 // and dist/SHA256SUMS.txt.
 //
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'dist');
-const ZIP_NAME = 'fushi-study-bridge-extension-v0.2.0.zip';
+const ZIP_NAME = 'fushi-study-bridge-extension-v0.3.0.zip';
 const outFile = join(outDir, ZIP_NAME);
 const TOP = 'fushi-study-bridge-extension';
 

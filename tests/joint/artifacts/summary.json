@@ -1,6 +1,6 @@
 {
-  "ranAt": "2026-12-21T01:50:09.890Z",
-  "elapsedMs": 6559,
+  "ranAt": "2026-12-21T02:14:37.682Z",
+  "elapsedMs": 5954,
   "bridge": "published bridge/publish/FushiStudyBridge.exe (real process)",
   "extension": "extension/ loaded in isolated headless Edge",
   "fushiCliFixture": "fake CLI success scenario (synthetic cue/subtitle) + real bridge pipeline",
@@ -20,10 +20,6 @@
     },
     {
       "name": "bridge sees extension hello (real WebSocket, not mock)",
-      "ok": true
-    },
-    {
-      "name": "real extension syncs notification switch off to real bridge (persisted in settings.json)",
       "ok": true
     },
     {
@@ -48,10 +44,6 @@
     },
     {
       "name": "extension reports result state=sent and empty queue",
-      "ok": true
-    },
-    {
-      "name": "real bridge suppresses bottom-right result balloon while the switch is off",
       "ok": true
     },
     {

@@ -1,6 +1,6 @@
 # Fushi Study Bridge — 本地通信协议
 
-版本：0.2.0  
+版本：0.3.0  
 传输：WebSocket（仅监听 `127.0.0.1`，不监听对外网卡）
 
 ## 端点
@@ -27,7 +27,7 @@ ws://127.0.0.1:47831/ws?token=<token>
 WebSocket 握手通过后立即发送：
 
 ```json
-{"type":"ready","server":"FushiStudyBridge","version":"0.2.0"}
+{"type":"ready","server":"FushiStudyBridge","version":"0.3.0"}
 ```
 
 #### `prompt`
@@ -68,21 +68,8 @@ WebSocket 握手通过后立即发送：
 连接打开后立即发送：
 
 ```json
-{"type":"hello","version":"0.2.0"}
+{"type":"hello","version":"0.3.0"}
 ```
-
-#### `set-notifications`
-
-扩展同步「右下角弹窗通知」开关（设置页 0.2.0 新增）。扩展在连接打开并发送 `hello` 后立即发送一次；每次重连也会重发当前保存的偏好；在设置页切换开关时，如果连接已打开则立即再发一次：
-
-```json
-{"type":"set-notifications","enabled":false}
-```
-
-- `enabled` 必须为 JSON 布尔值（`true` 显示气泡，`false` 关闭气泡）。缺失或非布尔值会被助手忽略并记录警告，不会改动当前值。
-- 助手收到后会把 `showBalloonNotifications` 写入 `%LOCALAPPDATA%\FushiStudyBridge\settings.json` 并立即生效；关闭时跳过所有右下角 `ShowBalloonTip` 气泡（日志、托盘菜单状态、扩展 popup 与设置页「最近错误」仍保留）。
-- 助手不返回确认帧；偏好来源是扩展设置页的 `fsbSettings.showBalloonNotifications`，助手保存最后一次写入值，供扩展未连接/未启动时使用。
-- 兼容性：旧版扩展不会发送此消息，助手保持 `settings.json` 中已有值（默认 `true`）；新版扩展连接旧版助手时，旧版按协议忽略未知 `type`。
 
 #### `ping`
 
@@ -124,7 +111,7 @@ DeepSeek 标签页中的 content script 已接收该任务：
 6. 不使用 Cookie、密码、token 读取 API；只用页面自身已经登录的会话。
 7. 连接状态用 `chrome.action.setBadgeText` 表示（如 `ON` / `!`），并在 popup 展示。
 8. 如果页面要求登录/验证码：返回 `error`，文案提示用户手动完成。
-9. 扩展把通知开关保存在 `fsbSettings.showBalloonNotifications`（缺省 `true`）；每次连接在 `hello` 之后发送 `set-notifications`，设置变更时也同步发送。旧版助手忽略未知 `type` 不报错。
+9. 扩展设置只负责配对地址与「发送时切换到 DeepSeek 标签页」选项；右下角弹窗通知由托盘助手的「托盘设置…」管理，不通过 WebSocket 同步，也不保存在扩展存储里。
 
 ## 助手配置
 
@@ -151,4 +138,6 @@ DeepSeek 标签页中的 content script 已接收该任务：
 
 `focusDeepSeek` 暂时作为扩展选项，不在助手配置中强制使用。
 
-`showBalloonNotifications`（Boolean，缺省 `true`）由扩展的 `set-notifications` 消息更新，表示是否显示托盘助手的右下角气泡通知。旧版 `settings.json` 缺少此字段时按 `true` 处理并自动补写；传入非布尔值时忽略并给出警告。
+`showBalloonNotifications`（Boolean，缺省 `true`）由托盘菜单 **「托盘设置…」** 窗口管理，表示是否显示托盘助手的右下角气泡通知。保存后写入本机 `settings.json` 并立即生效；关闭时跳过所有 `ShowBalloonTip` 气泡（日志、托盘菜单状态、扩展 popup 与「最近错误」仍保留）。旧版 `settings.json` 缺少此字段时按 `true` 处理并自动补写；非布尔值按默认 `true` 处理并给出警告。
+
+> 兼容性：0.2.0 的扩展曾通过 `set-notifications` 消息同步该开关；0.3.0 起助手不再处理此消息，按“未知 `type` 忽略”。升级后通知开关只以托盘设置中的值为准。

@@ -19,11 +19,13 @@ Windows 托盘助手 + Edge 浏览器扩展。只读 Fushi、只在本机通信�
 - **一键送字幕**：`Ctrl+Alt+G` 发送当前句 + 前后各一句；`Ctrl+Alt+Shift+G` 只发当前句。
 - **提示词自己定**：托盘菜单「自定义提示词…」里可以改模板，并用示例字幕实时预览。
 - **快捷键自己定**：可直接录制组合键；`Ctrl+Z` 这类编辑快捷键也可以。
-- **通知可以关**：设置页新增「右下角弹窗通知」开关，不想要气泡提醒时一键关闭；切换后立即保存，并自动同步给桌面助手。
+- **通知可以关**：托盘菜单「托盘设置…」里可以关闭右下角弹窗通知；保存后立即生效。这个开关只待在托盘助手里，不放进浏览器扩展。
 - **不掉链子**：扩展没连上时，完整提示词会自动复制到剪贴板，可手动粘贴。
 - **安静、本地**：没有遥测，没有后台轮询；不读 Cookie / 密码，不绕过登录或验证码。
 
 ![自定义提示词窗口](bridge/tests/PromptDialogProbe/dialog-preview.png)
+
+![托盘设置（右下角弹窗通知开关）](bridge/tests/TraySettingsProbe/tray-settings-preview.png)
 
 ## 下载
 
@@ -31,9 +33,9 @@ Windows 托盘助手 + Edge 浏览器扩展。只读 Fushi、只在本机通信�
 
 | 文件 | 说明 |
 |---|---|
-| **`fushi-study-bridge-v0.2.0.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
+| **`fushi-study-bridge-v0.3.0.zip`** | 完整包（推荐）：托盘助手、扩展、文档和源码 |
 | `FushiStudyBridge.exe` | 只想要托盘助手：.NET 6 自包含单文件（Windows x64，约 131 MiB，无需另装 .NET） |
-| `fushi-study-bridge-extension-v0.2.0.zip` | 只要 Edge 扩展 |
+| `fushi-study-bridge-extension-v0.3.0.zip` | 只要 Edge 扩展 |
 | `SHA256SUMS.txt` | 上述文件的 SHA-256 校验和 |
 
 > 托盘助手 exe 超过 GitHub 普通仓库 100 MiB 的单文件上限，所以只放在 Release 附件里；仓库里是源码、文档和测试。
@@ -58,7 +60,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 ### 3. 配对
 
-点任务栏 `^` → 右键 F 图标 →「复制配对地址」→ 粘贴到扩展设置页 →「保存并重连」。扩展角标变成 `ON` 就好了。设置页里的「右下角弹窗通知」开关可以随时控制托盘助手的右下角气泡提醒。
+点任务栏 `^` → 右键 F 图标 →「复制配对地址」→ 粘贴到扩展设置页 →「保存并重连」。扩展角标变成 `ON` 就好了。托盘右键菜单里的「托盘设置…」可以开关右下角弹窗通知。
 
 ### 4. 开始使用
 
@@ -92,7 +94,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 ## 测试与文档
 
-- 测试：托盘助手 **94 passed + 2 skipped**（96 项，LIVE 只读测试需 Fushi 正在播放视频）、扩展 **84/84** 单元测试 + **26/26** 隔离浏览器测试、联合端到端 **15/15**。测试输出与证据已脱敏，保存在 `bridge/tests/`、`extension/tests/` 和 `tests/joint/`。
+- 测试：托盘助手 **94 passed + 2 skipped**（96 项，LIVE 只读测试需 Fushi 正在播放视频）、扩展 **83/83** 单元测试 + **25/25** 隔离浏览器测试、联合端到端 **13/13**。测试输出与证据已脱敏，保存在 `bridge/tests/`、`extension/tests/` 和 `tests/joint/`。
 - 托盘助手细节（构建、设置、字幕、协议）：[bridge/README.md](bridge/README.md)
 - 扩展安装、DOM 策略与权限：[extension/README.md](extension/README.md)
 - 架构与通信协议：[docs/architecture.md](docs/architecture.md) · [docs/protocol.md](docs/protocol.md)

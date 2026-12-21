@@ -26,10 +26,10 @@ internal static class Program
         var menuType = assembly.GetType("FushiStudyBridge.App.TrayMenu", throwOnError: true)!;
         var stateType = assembly.GetType("FushiStudyBridge.App.TrayConnectionState", throwOnError: true)!;
         var constructor = menuType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            .Single(candidate => candidate.GetParameters().Length == 7);
+            .Single(candidate => candidate.GetParameters().Length == 8);
         Action noop = () => { };
 
-        using var menu = (Form)constructor.Invoke(new object[] { noop, noop, noop, noop, noop, noop, noop });
+        using var menu = (Form)constructor.Invoke(new object[] { noop, noop, noop, noop, noop, noop, noop, noop });
         var setHotkeys = menuType.GetMethod("SetHotkeys", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
         var setConnectionState = menuType.GetMethod("SetConnectionState", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
         var previewHover = menuType.GetMethod("PreviewHover", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;

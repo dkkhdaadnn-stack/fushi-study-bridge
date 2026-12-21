@@ -13,7 +13,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var EXTENSION_NAME = 'Fushi Study Bridge';
 
   var DEEPSEEK_ORIGIN = 'https://chat.deepseek.com';
@@ -28,15 +28,6 @@
     lastUsedTabId: 'fsbLastUsedTabId',
     runtime: 'fsbRuntime', // chrome.storage.session only
     publicState: 'fsbPublicState' // chrome.storage.session only
-  });
-
-  /*
-   * Defaults for fsbSettings (chrome.storage.local). Unknown fields are ignored;
-   * false is never implied by a missing field, so old installs keep notifications.
-   */
-  var DEFAULT_SETTINGS = Object.freeze({
-    focusDeepSeek: true,
-    showBalloonNotifications: true
   });
 
   /* Message types between background <-> content script <-> popup/options. */
@@ -106,7 +97,6 @@
     DEEPSEEK_URL: DEEPSEEK_URL,
     DEEPSEEK_MATCH_PATTERN: DEEPSEEK_MATCH_PATTERN,
     STORAGE_KEYS: STORAGE_KEYS,
-    DEFAULT_SETTINGS: DEFAULT_SETTINGS,
     MSG: MSG,
     CONNECTION_STATUS: CONNECTION_STATUS,
     TIMING: TIMING

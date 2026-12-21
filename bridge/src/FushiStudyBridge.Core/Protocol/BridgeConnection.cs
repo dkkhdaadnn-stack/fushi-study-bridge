@@ -448,7 +448,6 @@ internal sealed class BridgeConnection
 
             case BridgeInboundKind.Ack:
             case BridgeInboundKind.Result:
-            case BridgeInboundKind.SetNotifications:
                 break;
 
             default:

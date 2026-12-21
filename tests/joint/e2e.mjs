@@ -175,26 +175,20 @@ try {
     try { return (await sw.evaluate('typeof chrome')) === 'object'; } catch (_e) { return false; }
   }, { timeout: 15000, interval: 120, label: 'service worker chrome bindings ready' });
 
-  console.log('Configure extension pairing URL + notification switch via chrome.storage.local');
-  await sw.evaluate(`chrome.storage.local.set({bridgeUrl:${JSON.stringify(bridgeUrl)},fsbSettings:{focusDeepSeek:true,showBalloonNotifications:false}}).then(() => true)`);
+  console.log('Configure extension pairing URL via chrome.storage.local');
+  await sw.evaluate(`chrome.storage.local.set({bridgeUrl:${JSON.stringify(bridgeUrl)}}).then(() => true)`);
   const connected = await waitFor(async () => {
     const st = await sw.evaluate("chrome.storage.session.get('fsbPublicState').then(x => x.fsbPublicState || null)");
     return st && st.connection && st.connection.status === 'connected' && st.connection.server === 'FushiStudyBridge' ? st : null;
   }, { timeout: 20000, interval: 150, label: 'extension connected to real bridge' });
 
   check('real bridge handshake: extension reaches connected state with server= FushiStudyBridge', () => {
-    assert.equal(connected.connection.serverVersion, '0.2.0');
+    assert.equal(connected.connection.serverVersion, '0.3.0');
     assert.ok(String(connected.connection.urlMasked).includes('…'));
   });
   await waitForLogText('扩展已连接');
   check('bridge sees extension hello (real WebSocket, not mock)', () => {
     assert.match(readBridgeLog(), /扩展已连接/);
-  });
-  await waitForLogText('扩展更新通知偏好：右下角弹窗通知已关闭');
-  check('real extension syncs notification switch off to real bridge (persisted in settings.json)', () => {
-    assert.match(readBridgeLog(), /扩展更新通知偏好：右下角弹窗通知已关闭（saved=True）/);
-    const saved = JSON.parse(readFileSync(settingsPath, 'utf8'));
-    assert.equal(saved.showBalloonNotifications, false);
   });
   const badge = await sw.evaluate('chrome.action.getBadgeText({})');
   check('extension badge is ON', () => assert.equal(badge, 'ON'));
@@ -241,11 +235,6 @@ try {
     assert.ok(stateAfter1.recentResults.some((r) => r.state === 'sent' && r.ok === true));
     assert.equal(stateAfter1.pendingCount, 0);
   });
-  await waitForLogText('右下角弹窗通知已关闭，跳过气泡通知');
-  check('real bridge suppresses bottom-right result balloon while the switch is off', () => {
-    assert.match(readBridgeLog(), /右下角弹窗通知已关闭，跳过气泡通知/);
-  });
-
   // The bridge needs a moment to consume the result; then wait for the mock
   // page's short generation animation before exercising the second hotkey.
   await sleep(1300);

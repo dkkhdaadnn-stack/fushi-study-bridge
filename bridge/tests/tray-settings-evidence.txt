@@ -1,0 +1,37 @@
+Fushi Study Bridge 0.3.0 — tray settings integration evidence (2026-12-21)
+===========================================================================
+
+A. Real TrayApplicationContext + TraySettingsDialog + settings.json
+   (isolated data dir, free loopback port, unique hotkeys Ctrl+Alt+Shift+F6/F7;
+    harness opened “托盘设置…” through the real ShowTraySettings path)
+
+first-dialog initial=True
+first save: saved=False logHas=True logSkipBalloon=False
+second-dialog initial=False
+second save: saved=True logHas=True logSkipBalloon=False
+INTEGRATION PASSED
+
+Relevant log lines (local data-dir path omitted):
+  [INFO] 已加载设置 <DATA_DIR>\settings.json（port=<free>, includeContext=True, contextBefore=1, contextAfter=1, saved=True）
+  [INFO] 托盘设置已保存：右下角弹窗通知=关闭（changed=True）。
+  [INFO] 托盘设置已保存：右下角弹窗通知=开启（changed=True）。
+  [INFO] Fushi Study Bridge 已退出。
+
+B. ShowBalloon gate with published exe
+   (isolated data dir, showBalloonNotifications=false, FakeFushiCli success fixture, WM_HOTKEY id=1)
+
+log-check: copied=True skip=True
+  [INFO] 未连接扩展，prompt 已复制到剪贴板：id=<guid>, mode=context, textChars=346。
+  [DEBUG] 右下角弹窗通知已关闭，跳过气泡通知。
+saved showBalloonNotifications=False
+
+C. UI probe (TraySettingsProbe)
+  initial-false=True
+  shown title=Fushi Study Bridge — 托盘设置 client=620x356 initialCheck=True initialValue=True
+  value-after-on=True
+  value-after-off=False
+  tray-settings-preview.png saved
+
+Notes:
+- No user data, real subtitle, token value or personal path is included above.
+- A and B used isolated temporary data directories and were stopped after the run.

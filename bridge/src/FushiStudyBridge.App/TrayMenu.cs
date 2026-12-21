@@ -156,6 +156,7 @@ internal sealed class TrayMenu : Form
         Action reload,
         Action promptEditor,
         Action hotkeyEditor,
+        Action traySettings,
         Action exit)
     {
         _scale = DetectScale();
@@ -195,6 +196,7 @@ internal sealed class TrayMenu : Form
         AddRow(ref y, "重新加载设置", 0xE72C, reload);
         AddRow(ref y, "自定义提示词…", 0xE70F, promptEditor);
         AddRow(ref y, "自定义快捷键…", 0xE765, hotkeyEditor);
+        AddRow(ref y, "托盘设置…", 0xE713, traySettings);
         AddSeparator(ref y);
         AddRow(ref y, "退出", 0xE7E8, exit, isDanger: true);
 
