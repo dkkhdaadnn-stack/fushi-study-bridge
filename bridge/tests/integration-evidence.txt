@@ -70,8 +70,11 @@ E. GitHub Actions CI
    workflow：.github/workflows/ci.yml（windows-latest；Node 24；bridge + extension 两个任务）
    - 0.4.3 首次运行 50729476308 暴露 Node 20 缺 WebSocket/--test glob 后，改 Node 24 的运行
      50729790762 与最终提交 d3058f9 的运行 50730180407 均全绿（历史记录）。
-   - 0.4.4 运行：见 https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/workflows/ci.yml
-     （本轮提交后由 CI 自动执行；bridge：版本检查/构建/96 核心测试/publish/6 集成测试/联合端到端；
-      extension：语法 25/85 单元/打包/解压逐文件 SHA-256 校验/解压包内 26 项隔离 Edge 套件）。
+   - 0.4.4 运行 50738206384（head e827d9778940bc62e1fb995164f0853098e039ef）两任务全绿：
+     https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/runs/50738206384
+     bridge：Version consistency OK 0.4.4；Core 94 passed / 0 failed / 2 skipped；Integration
+       6 passed / 0 failed (12.5s)；JOINT E2E PASSED 13 checks。
+     extension：25/25 syntax；85 passed / 0 failed 单元/契约；package verified 46 files match source；
+       extracted-package Edge suite 26 passed / 0 failed。
 
 说明：本文件仅含合成字幕/测试图像/临时隔离路径与版本哈希，不含真实用户字幕、token 或账号信息。
