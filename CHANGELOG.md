@@ -2,6 +2,26 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.4.6] - 2026-12-22
+
+### 修复：退出托盘再启动后，扩展长时间停在「正在重连」，必须手动点「重新连接」
+
+- **现象**：退出托盘后扩展显示「未连接，自动重试中」；重新启动托盘后仍长时间停在重连状态，点一次扩展弹窗的「重新连接」才会立刻连上。
+- **根因**：扩展断线重连的指数退避上限是 **30 秒**（±15% 抖动，实际最长约 34.5 秒）。托盘退出期间重试次数不断累加，退避很快升到上限；托盘重新启动时，下一次自动重试可能还在近 27–30 秒之后。此时打开弹窗只会每 900ms 轮询 `UI_GET_STATE` 读状态、并让 Service Worker 保持存活，**不会触发新的连接尝试**；所以看起来像「一直重连、必须点按钮」。用隔离 Edge 实测（停止 mock 助手到 `attempt=6` 再恢复）：0.4.5 自动连回耗时 **26.9 秒**；真实桥日志也显示 22:04:09 重启托盘、22:04:32 才握手（约 23 秒）。
+- **修复**：
+  - 重连退避改为 `0.6s → 1.2s → 2.4s → 4s`（**上限 4 秒**，±15% 抖动，成功连接后重置）；本机回环连接失败成本很低，托盘重启后最多约 4 秒自动连回。
+  - 新增 **UI nudge**：popup/设置页轮询 `UI_GET_STATE` 时，若当前断线且没有进行中的连接/退避重试，立即触发一次重连；同一时刻最多每 1.2 秒一次（托盘未启动时也不会空转刷请求）。因此重启托盘后只要弹窗开着，通常 1–2 秒内自动恢复，无需点击「重新连接」。
+  - 协议、托盘助手行为、手动「重新连接」按钮与 `chrome.alarms` 每 30 秒兜底均保持不变；托盘助手仅随版本号更新为 0.4.6。
+- **实测**：
+  - 隔离 Edge 探针（弹窗打开）：0.4.5 为 **26.9s**；0.4.6 为 **1.7s**；不打开弹窗、纯定时器重连为 **2.1s**。
+  - 新增浏览器端到端 **T22**：mock 助手停止直到退避累计 `attempt≥6`，弹窗显示「未连接，自动重试中」；同一端口/令牌恢复助手后**不点任何按钮**，断言 6 秒内自动 `hello`、回到「已连接」且错误卡消失；实测 **1.947s**，通过。
+
+### 验证
+
+- 托盘助手：Release 构建 0 warning / 0 error；非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 **7 / 7**（12.2 秒）；联合端到端 **13 / 13**。
+- 扩展：语法 **25 / 25**；单元/契约/静态 **85 / 85**；隔离 Edge **27 / 27**（新增 T22）；打包 v0.4.6 zip **46 个条目**、`900,360` 字节，解压逐文件 SHA-256 一致，解压目录 `--fast` **26 / 26**（跳过 30 秒 T20，仍含 T22）。
+- 发布物：exe `137,090,167` 字节，SHA-256 `7ab411f5125e2271b572fa8b2d1266f5f03ab24e77764b293276609c2ec2d732`；扩展 zip `900,360` 字节，SHA-256 `1ccbf3bb5c497afd72199f483a55e360c1227c93e08395a7d45f79130d5cc3f6`；完整包与校验和见 Release 附件。
+
 ## [0.4.5] - 2026-12-21
 
 ### 真正找到并修掉二级窗口“黑线”：标题区渐变的首行/首列抗锯齿暗边
@@ -241,7 +261,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.5...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.6...HEAD
+[0.4.6]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.6
 [0.4.5]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.5
 [0.4.4]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.4
 [0.4.3]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.3

@@ -1,6 +1,6 @@
 {
-  "ranAt": "2026-12-21T06:33:17.468Z",
-  "elapsedMs": 6242,
+  "ranAt": "2026-12-22T14:20:45.470Z",
+  "elapsedMs": 5328,
   "bridge": "published bridge/publish/FushiStudyBridge.exe (real process)",
   "extension": "extension/ loaded in isolated headless Edge",
   "fushiCliFixture": "fake CLI success scenario (synthetic cue/subtitle) + real bridge pipeline",

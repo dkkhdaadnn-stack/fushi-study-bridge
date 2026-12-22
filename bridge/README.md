@@ -15,13 +15,13 @@
 
 | 路径 | 说明 |
 |---|---|
-| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.5 为 137,090,167 字节，SHA-256 `2da3081b7f0ecd96818bb827182485ca9367df4784d516776bc9a7563c519950`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
+| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.6 为 137,090,167 字节，SHA-256 `7ab411f5125e2271b572fa8b2d1266f5f03ab24e77764b293276609c2ec2d732`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
 | `src/FushiStudyBridge.Core/` | 核心类库（net6.0，无第三方 NuGet 依赖）：设置、CLI 发现/读取、字幕解析/上下文、Prompt、热键解析、WebSocket 服务、Orchestrator、日志 |
 | `src/FushiStudyBridge.App/` | WinForms 托盘应用（net6.0-windows）：NotifyIcon、菜单、全局热键、剪贴板、气泡、单实例 |
 | `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（96 个用例，含 2 个可选实况测试） |
 | `tests/FakeFushiCli/` | 测试用假 `fushi_cli`（环境变量切换成功/各类失败/超时/参数回显） |
 | `tests/smoke.ps1` | 对**发布产物**的端到端冒烟脚本（Windows PowerShell 5.1+） |
-| `tests/test-results.txt` | 0.4.5 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
+| `tests/test-results.txt` | 0.4.6 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
 | `tests/smoke-results.txt` | v0.1.0 发布产物实机冒烟输出（ALL CHECKS PASSED） |
 | `tests/smoke-bridge.log` | 冒烟时应用写出的真实日志（已核对不含字幕原文/token） |
 | `tests/smoke-hotkey-conflict.log` | 冒烟第 10 步“重复热键 → 1409 警告但不崩溃”的真实日志 |
@@ -202,7 +202,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 1. 右键托盘图标 → **复制配对地址**（或读取 `settings.json` 的 `port` + `token` 自行拼接）：
    `ws://127.0.0.1:47831/ws?token=<32+ 位十六进制 token>`
 2. 粘贴到扩展选项/弹窗的“连接地址”，扩展保存进 `chrome.storage.local.bridgeUrl`。
-3. 扩展连上后立刻发 `{"type":"hello","version":"0.4.5"}`；服务器把该连接标记为“已连接扩展”，
+3. 扩展连上后立刻发 `{"type":"hello","version":"0.4.6"}`；服务器把该连接标记为“已连接扩展”，
    tooltip 变为 `已连接扩展`。版本不一致时按 §4.1.3 显示提示。扩展每 20 秒 `ping`，助手回 `{"type":"pong"}`。
 4. 若改了 `port` 或 `token`（包括因无效 token 被重新生成），需在托盘重新“复制配对地址”并更新扩展。
 
@@ -410,7 +410,7 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
   WS `ping`→`pong`（原 payload）、`pong` 忽略、`close` 校验并回显；服务端发出的文本帧一律 FIN、不掩码。
 - 协议错误：未掩码 / RSV 置位 / 未知 opcode / 非法控制帧 / 非法分片 → `1002`；二进制 → `1003`；非法 UTF-8 → `1007`；过大 → `1009`。
   错误连接只影响自己，accept 循环继续，可立即重连。
-- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.4.5"}`（未掩码）。
+- 握手通过后立即发 `{"type":"ready","server":"FushiStudyBridge","version":"0.4.6"}`（未掩码）。
 - 应用层：`hello`（标记已连接扩展；重复 hello 无害）、`ping`→`{"type":"pong"}`、`ack`/`result` 通知上层；
   未知 type / 非法 JSON / 非对象忽略（记 WARN/DEBUG）。
 - **prompt 投递**：只投递给 `hello` 过且未关闭的连接，按 `ConnectedAt` 选**最近**的一条；若发送失败再试其他 hello 连接；
@@ -469,7 +469,7 @@ bridge/
    ├─ HotkeyInputProbe/        Win32 按键消息驱动的录制链路探针
    ├─ TraySettingsProbe/       弹窗设置窗口探针与 tray-settings-preview.png
    ├─ TrayIconExportProbe/     用托盘同款绘制代码导出扩展 assets/icons/*.png
-   ├─ integration-evidence.txt 0.4.3–0.4.5 固定集成测试输出、外框与横幅暗边实测与 CI 运行记录
+   ├─ integration-evidence.txt 0.4.3–0.4.6 固定集成测试输出、外框/横幅暗边/托盘重启自动重连实测与 CI 运行记录
    ├─ tray-settings-evidence.txt 0.4.1 实测（0.4.2 沿用）弹窗设置真实保存/分类门控/三轮往返记录
    ├─ dialog-ui-evidence.txt   0.4.1 实测（0.4.2 沿用）二级对话框探针/高 DPI/DWM 边框验证记录
    └─ icon-evidence.txt        0.4.2 扩展与托盘图标统一的导出尺寸/哈希/截图验证记录
@@ -503,16 +503,16 @@ node scripts\version.mjs check
 ```
 
 测试运行器是自包含 Console 程序（无 xUnit/NUnit 依赖），任一失败返回非零退出码。
-`tests/test-results.txt` 保存了 0.4.5 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
+`tests/test-results.txt` 保存了 0.4.6 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
 固定集成测试由 `tests/FushiStudyBridge.IntegrationTests` 运行，需已发布 exe 与已构建的 `FakeFushiCli`；CI 在 publish 之后执行。
 
 ### 13.2 最终结果（2026-12-21）
 
 - `dotnet build FushiStudyBridge.sln -c Release`：**0 warning / 0 error**。
-- 0.4.5 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
+- 0.4.6 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
 - LIVE 实况测试需 Fushi 正在运行并打开带字幕的视频；本次发布前环境未在播放视频，因此这两项跳过。v0.1.0 的实机 LIVE 结果仍为 2/2（只读读取与上下文逻辑未变）。
 - 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；脚本需要 Fushi 正在播放带字幕的视频。
-- 0.4.5 固定集成测试：**7 passed / 0 failed**（约 12.8 秒）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **26/26**；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
+- 0.4.6 固定集成测试：**7 passed / 0 failed**（约 12.2 秒）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **27/27**（新增 T22 托盘重启自动重连）；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
 - 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；弹窗设置保存往返与门控已固化进固定集成测试。
 - CI：`.github/workflows/ci.yml` 在 `windows-latest` 运行 `bridge` 与 `extension` 两个任务；前者执行版本检查、构建、核心测试、publish、固定集成测试与联合端到端，后者执行扩展语法/单元/契约测试、打包、zip 逐文件校验与解压后的完整隔离 Edge 套件。已实测通过：0.4.3 的 run `50729790762`/`50730180407`、0.4.4 的 run `50738206384` 均两任务全绿；记录见 `tests/integration-evidence.txt` E 节与 Actions 页面。
 
@@ -539,7 +539,7 @@ node scripts\version.mjs check
 
 **0.4.1–0.4.2 菜单标签、窗口边框、通知分类与图标统一验证（2026-12-21）：**
 
-- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放渲染 440×488 预览，二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」（无省略号）；截图顶部显示当前构建版本号 v0.4.5。`tray-menu-preview-version-mismatch.png` 另展示失配头部 `已连接扩展 0.4.4 · 请重新加载扩展`。弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。
+- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放渲染 440×488 预览，二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」（无省略号）；截图顶部显示当前构建版本号 v0.4.6。`tray-menu-preview-version-mismatch.png` 另展示失配头部 `已连接扩展 0.4.5 · 请重新加载扩展`。弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。
 - **窗口外框（0.4.4）**：0.4.1–0.4.3 的 `DWMWA_COLOR_NONE` 只是不绘制 DWM 边框，留下 1px 透明框区（深色背景透出时仍是黑线），且窗口表面截图不含 DWM 框导致误判。0.4.4 改为把 `DWMWA_BORDER_COLOR` 设为与底色一致的不透明 COLORREF（#F5F6FA → `0x00FAF6F5`）；真实桌面 `CopyFromScreen` 逐像素验证三个对话框（125%）：左右底边与顶边外框像素均为 `(245,246,250)`，与相邻内容一致；修复前左外框像素为 `(10,10,10)`。原生标题栏、关闭按钮、圆角、阴影保留；集成测试 `chrome-border-color` 拒绝回退到 `DWMWA_COLOR_NONE`。**注意：这不是用户截图里仍看到的内部黑线，见下一条。**
 - **品牌横幅暗边（0.4.5，用户看到的那条线）**：用户 0.4.4 截图（1166×834，自定义快捷键，125%）逐像素测量：窗口外框已是底色，但客户区首行 y=40 整行 `(122,122,128)`、首列 x=7 在 y=41–162（header 高度）整列 `(119,121,128)`。根因：`DialogHeaderPanel.OnPaintBackground` 用 18° 旋转 `LinearGradientBrush` 填充时 `SmoothingMode=AntiAlias`，GDI+ 把首行/首列画成半透明抗锯齿边，叠在黑色双缓冲底上约 `(125,126,134)`；用真实 `DialogHeaderPanel` 单独 `DrawToBitmap` 即可复现（首行 `(125,126,134)` vs 第二行 `(238,242,255)`）。0.4.5 在渐变填充期间改为 `SmoothingMode.None`，之后恢复 `AntiAlias` 画圆形装饰与底部浅色描边。真实桌面截屏验证三窗口：弹窗设置/自定义提示词/自定义快捷键的 header 首行与第二行、首列与第二列多处采样逐像素相等（238,242,255 起，最小通道和 728/735），不再有长条深色行/列；外框四边仍 `(245,246,250)`。固定集成测试 `header-edge-pixels` 渲染真实 header 防回退。详见 `tests/dialog-ui-evidence.txt` H 节。
 - **提示词窗口**（`PromptDialogProbe`，真实 `PromptEditorDialog`）：1020×760；预览含当前句、模板值含 `{{cue}}`、保存返回 OK；自绘细滚动条可由滚轮驱动（首可见行 0→3），点击轨道跳到末尾（3→7），再拖动滑块回到顶部（7→0）；把模板改为空白点保存时窗口**保持打开**并就地显示错误，点「恢复默认模板」后恢复默认模板与帮助提示。见 `tests/dialog-ui-evidence.txt` A 节。
@@ -575,7 +575,14 @@ node scripts\version.mjs check
 - **真实桌面验证**（`CopyFromScreen`，125% / dpi=120，直接启动对话框探针）：弹窗设置/自定义提示词/自定义快捷键三个窗口 header 首行与第二行、首列与第二列多处采样逐像素相等（`(238,242,255)` 起；最小通道和 728/735）；整窗不存在长条深色行/列；外框四边仍 `(245,246,250)`（保留 0.4.4 修复）。修复前同位置首行/首列约 `(119–125,121–126,128–134)`。详见 `tests/integration-evidence.txt` B 节与 `tests/dialog-ui-evidence.txt` H 节。
 - **回归**：固定集成测试新增 `header-edge-pixels`（真实 `DialogHeaderPanel` 离屏渲染，断言首行/首列浅色且与相邻行/列同色；7/7 通过）；扩展逻辑无变化，仅版本号同步为 0.4.5 并重跑全部套件。
 
-**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.5 本次环境无播放视频而跳过）：**
+**0.4.6 托盘退出再启动后的自动重连修复（2026-12-22）：**
+
+- **现象**：退出托盘后扩展显示「未连接，自动重试中」；重新启动托盘后仍长时间停在重连状态，必须点一次扩展弹窗的「重新连接」才连上。
+- **根因**：扩展断线退避上限原为 30 秒（±15% 抖动，最长约 34.5 秒）。托盘退出期间重试次数累计到上限；重启托盘时下一次重试可能还在 27–30 秒后。此时弹窗每 900ms 的 `UI_GET_STATE` 轮询只读状态并保持 SW 存活，不触发连接。隔离 Edge 探针（停 mock 助手到 attempt≥6 再恢复，弹窗打开）：0.4.5 自动连回耗时 **26.9 秒**；真实日志也显示 22:04:09 重启托盘、22:04:32 才握手（约 23 秒）。
+- **修复**：退避改为 `0.6s → 1.2s → 2.4s → 4s`（上限 **4 秒**）；popup/设置页轮询 `UI_GET_STATE` 时若断线且无进行中的连接/重试，立即 nudge 一次重连（同一时刻最多每 1.2 秒一次）。协议、助手行为、手动重连按钮与 30 秒 alarm 兜底不变；助手仅随版本号更新。
+- **实测**：隔离 Edge 探针 0.4.6 弹窗打开时 **1.7 秒**自动连回；不打开弹窗纯定时器 **2.1 秒**。新增浏览器 E2E **T22**：mock 助手停止至 `attempt≥6` → 弹窗显示「未连接，自动重试中」→ 同端口/令牌恢复后不点任何按钮 → 6 秒内自动 `hello`、回到「已连接」且错误卡消失；实测 **1.947 秒**通过。隔离 Edge 套件 **27/27**；解压包 `--fast` **26/26**；扩展单元 85/85；联合端到端 13/13。
+
+**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.6 本次环境无播放视频而跳过）：**
 
 - 发现：`registry` → `<Fushi 安装目录>\fushi_cli.exe`（路径已脱敏）；注册表 `InstallLocation` 也命中其安装目录。
 - 真实字幕：`episode.ja.srt`（文件名已脱敏），`format=srt, encoding=utf-8, cues=367`。
@@ -693,5 +700,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 - [x] 固定集成测试 + CI + 版本检查（0.4.3）：`FushiStudyBridge.IntegrationTests` 5 项（版本比较、图标逐像素同源、版本提示 UI、三轮真实保存、真实 exe 分类门控）；`.github/workflows/ci.yml` `bridge`/`extension` 双任务；`scripts/version.mjs check/set`；真实桌面与 125% 探针截图、扩展 85/85 + 26/26 + 打包 46 条目/解压 `--fast` 25/25、联合端到端 13/13 通过。
 - [x] 窗口边框真正修复（0.4.4）：放弃会留下透明 1px 缝的 `DWMWA_COLOR_NONE`，改为与底色一致的不透明 DWM 边框色（`ToColorRef` → `0x00FAF6F5`）；真实桌面截屏逐像素验证三个二级窗口（修复前左框 (10,10,10) → 修复后 (245,246,250)）；集成测试 `chrome-border-color` 防回退。
 - [x] 品牌横幅黑线真正修复（0.4.5）：用户 0.4.4 截图定位到窗口内部 header 首行/首列（y=40 行 (122,122,128)、x=7 列 (119,121,128)）；根因是旋转渐变在 AntiAlias 下的半透明首行/首列叠黑色双缓冲底；改为渐变填充时 `SmoothingMode.None`；真实桌面截屏验证三个窗口 header 首行/首列与次行/次列逐像素相等；集成测试 `header-edge-pixels` 防回退。
-- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.5 非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 7/7；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
+- [x] 托盘退出再启动自动重连（0.4.6）：重连退避上限 30s→4s；popup/设置页 `UI_GET_STATE` 轮询时断线立即 nudge（每 1.2s 最多一次）；探针 26.9s→1.7s（弹窗）/2.1s（无弹窗）；新增隔离 Edge E2E T22（停服到 attempt≥6 → 恢复 → 6 秒内自动连回、无需点击）实测 1.947s；套件 27/27、解压 `--fast` 26/26。
+- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.6 非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 7/7；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
 - [x] 只读 Fushi，未启动额外 Fushi，未改 Fushi 数据；未写注册表 Run/开机启动。

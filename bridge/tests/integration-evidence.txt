@@ -1,84 +1,78 @@
-Fushi Study Bridge 0.4.5 — 固定集成测试、黑线根因实测与 CI 证据（2026-12-21）
-=================================================================================
+Fushi Study Bridge 0.4.6 — 托盘重启自动重连修复、固定集成测试与 CI 证据（2026-12-22）
+=======================================================================================
 
-A. 本地固定集成测试（Release；0.4.5 exe 137,090,167 字节 / SHA-256 2da3081b…1950）
+A. 本地固定集成测试（Release；0.4.6 exe 137,090,167 字节 / SHA-256 7ab411f5…d732）
    命令（在 bridge/ 目录）：
      dotnet run --project tests\FushiStudyBridge.IntegrationTests\FushiStudyBridge.IntegrationTests.csproj -c Release -- --exe publish\FushiStudyBridge.exe
-   结果：RESULT: 7 passed, 0 failed (7 tests, 12.8s)
+   结果：RESULT: 7 passed, 0 failed (7 tests, 12.2s)
    关键输出：
-PASS  version-compare (3 ms)
+PASS  version-compare
   chrome-border: DialogPalette.Background #F5F6FA -> COLORREF 0x00FAF6F5 (opaque, not DWMWA_COLOR_NONE)
-PASS  chrome-border-color (4 ms)
+PASS  chrome-border-color
   header-edge: 800x36 top-left=Color [A=255, R=238, G=242, B=255] row0@x8=Color [A=255, R=238, G=242, B=255] row1@x8=Color [A=255, R=238, G=242, B=255] (no dark top/left gradient seam)
-PASS  header-edge-pixels (159 ms)
-  icon-export: 16/32/48/128/1024 PNG pixel-match TrayIconFactory.RenderBitmap
-PASS  icon-assets (28 ms)
-  older extension 0.4.4 → "状态：已连接扩展 0.4.4 · 请重新加载扩展" / tooltip "Fushi Study Bridge · 扩展 0.4.4 较旧，请重新加载扩展"
-  matching extension 0.4.5 → "状态：已连接扩展"
-  newer extension 99.0.0 → "状态：已连接扩展 99.0.0 · 请升级托盘助手" / tooltip "Fushi Study Bridge · 扩展 99.0.0 较新，请升级助手"
-PASS  version-mismatch-ui (3326 ms)
+PASS  header-edge-pixels
+PASS  icon-assets
+PASS  version-mismatch-ui（旧扩展 0.4.5 / 匹配 0.4.6 / 新 99.0.0；WARN old=1, old-reconnect=1, matching=1, newer=2）
 PASS  popup-settings-save（三轮真实保存与主/分类联动）
 PASS  category-gates（关闭发送结果/提醒与警告/失败与错误/总开关分别跳过气泡）
 
-B. 黑线根因与修复实测（真实桌面截屏 + 控件离屏渲染，不是窗口表面截图）
-   B1. 用户 0.4.4 截图（1166×834，自定义快捷键，125%）逐像素：
-   - 窗口 ext frame x=6..1157、y=2..830；client 原点 (7,40)；标题栏 rows 2..39。
-   - 外框 x=6 / 右 1157 / 底 830 已是浅色/底色 → 0.4.4 的 DWM 外框修复生效。
-   - 黑线在窗口内部：
-       * row 40（客户区首行=品牌横幅顶行）：整行 (122,122,128)；
-       * col 7（客户区首列=品牌横幅左列）：rows 41..162（header 高度）整列 (119,121,128)，header 以下为浅底色。
-   B2. 根因复现（真实 DialogHeaderPanel 单独 DrawToBitmap，800×36）：
-   - 0.4.4 代码：row0=(125,126,134) vs row1=(238,242,255)；col0=(125,126,134) vs col1=(238,242,255)。
-     约 53% 的浅色渐变（=旋转 LinearGradientBrush 在 SmoothingMode.AntiAlias 下首行/首列的半透明
-     抗锯齿边叠在黑色双缓冲底上）。实心刷、普通 Panel、无旋转的实色填充均无此问题。
-   - 仅将渐变填充改为 SmoothingMode.None（填完恢复 AntiAlias 画装饰/底边）：
-     row0=(238,242,255)==row1；col0=col1，四边均浅色。
-   B3. 0.4.5 真实桌面 CopyFromScreen 验证三个对话框（125% / dpi=120，直接启动探针）：
-   - 弹窗设置 ext (716,309)-(1843,1063)，client local=(15,52)：
-       header 首行 (238,242,255) (240,242,255) (242,243,255) (245,243,255) (234,239,255)
-       == 第二行逐项相等；header 首列全 (238,242,255) == 第二列；最小通道和 728 / 735。
-       外框左/右/底/顶 = (245,246,250)。
-   - 自定义提示词 ext (48,40)-(1325,1029)，client local=(15,52)：
-       header 首行 (238,242,255) (239,242,255) (242,243,255) (244,243,255) (243,245,255)
-       == 第二行；首列全 (238,242,255) == 第二列；最小通道和 735 / 735。
-       外框四边 = (245,246,250)。
-   - 自定义快捷键 ext (48,40)-(1200,869)，client local=(15,52)：
-       header 首行 (238,242,255) (240,242,255) (242,243,255) (245,243,255) (234,239,255)
-       == 第二行；首列全 (238,242,255) == 第二列；最小通道和 728 / 735。
-       外框四边 = (245,246,250)。
-   - 修复前同一桌面探针（快捷键）：客户区首行行 54 为 (60,61,64)/(119,121,128)，首列 x=17 为
-     (119,121,128)（即用户截图中的线）；修复后同一位置为 (238,242,255) 并与下一行/列一致。
-   - 整窗深色长条扫描：无长条深色行/列（阈值：灰色暗像素同色系、行 >300px 或列 >60px）。
-   B4. 0.4.4 的外框修复仍保留：0.4.1–0.4.3 的 DWMWA_COLOR_NONE 会留下 1px 透明缝（修复前左框
-   (10,10,10) 透出深色桌面），0.4.4 起边框色=底色 #F5F6FA→0x00FAF6F5，外框四边 (245,246,250)。
-   B5. 回归测试：
-   - header-edge-pixels（新增，第 7 项）：离屏渲染真实 DialogHeaderPanel，断言首行/首列浅色且与
-     第二行/第二列同色（旧代码 row0~125 会失败）。
-   - chrome-border-color：断言 COLORREF 0x00FAF6F5 且不是 DWMWA_COLOR_NONE。
-   桌面截图/探针未提交（含桌面背景）；逐像素数据记录于此与 dialog-ui-evidence.txt F/H 节。
+B. 托盘退出 → 重启：自动重连修复（0.4.6）
+   用户反馈：退出托盘后扩展显示「未连接，自动重试中」；重启托盘后仍长时间显示正在重连，
+   必须手动点扩展的「重新连接」才恢复。
+   B1. 真实日志（bridge.log）：
+   - 22:03:38 退出托盘（扩展收到 close 帧并关闭）。
+   - 22:04:09 重新启动托盘 0.4.5；22:04:32 才出现 WebSocket 握手成功/扩展 hello（约 23 秒后）。
+   - 22:06:11 再次退出；复现前后扩展状态见用户截图（v0.4.5，未连接，自动重试中，最近错误 22:03）。
+   B2. 根因（隔离 Edge 探针，真实扩展 + mock 助手，弹窗保持打开）：
+   - 0.4.5 断线重连指数退避：0.8 → 1.6 → 3.2 → 6.4 → 12.8 → 25.6 → 30（上限 30 秒，±15%）。
+   - 停掉 mock 助手直到 attempt≥6，再在同一端口/令牌恢复：
+       0.4.5 自动连回耗时 = 26.9 秒（hello 26.9 秒；期间弹窗一直轮询，但未触发新连接尝试）。
+   - 原因：退避在托盘退出期间迅速饱和到 30 秒；重启托盘时下一次自动重试可能还在 27–30 秒后。
+     弹窗每 900ms 的 UI_GET_STATE 轮询只读状态并让 SW 存活，不触发连接；用户自然以为卡死并点按钮。
+   B3. 修复：
+   - TIMING.RECONNECT_BASE_MS=600，RECONNECT_MAX_MS=4000（±15% 抖动；成功连接重置）。
+   - TIMING.RECONNECT_UI_NUDGE_MIN_MS=1200；service-worker.js 新增 nudgeReconnectFromUi()：
+     处理 UI_GET_STATE 时，若当前无 socket/connecting 且状态不是 unconfigured，则立即触发一次
+     connectToBridge（同刻最多每 1.2 秒一次；由 lastConnectAttemptAt 限流；popup 与设置页共用）。
+   - 协议、助手行为、手动「重新连接」、chrome.alarms 30 秒兜底不变；助手仅版本号 0.4.6。
+   B4. 修复后实测：
+   - 隔离 Edge 探针（弹窗打开，停到 attempt≥6 再恢复）：0.4.6 自动连回 **1.7 秒**。
+   - 隔离 Edge 探针（不打开弹窗，纯定时器）：0.4.6 自动连回 **2.1 秒**（0.4.5 约 26.9 秒）。
+   - 新增浏览器 E2E T22：停 mock 助手至 attempt≥6 → 弹窗显示「未连接，自动重试中」→ 同端口/令牌
+     恢复 → 不点击任何按钮 → 6 秒内自动 hello、状态 connected、弹窗「已连接」且错误卡消失。
+     最新运行实测 **1.947 秒** 通过；修复前同场景约 26.9 秒（会超过 6 秒断言而失败）。
 
-C. 扩展与联合验证（0.4.5；扩展逻辑无变化，版本/产物更新）
+C. 界面黑线修复（0.4.4 / 0.4.5，保留）
+   - 0.4.4：DWMWA_BORDER_COLOR 不再用会留 1px 透明缝的 DWMWA_COLOR_NONE，改为与底色一致的
+     COLORREF 0x00FAF6F5；真实桌面 CopyFromScreen 验证三窗口外框四边 = (245,246,250)。
+   - 0.4.5：真正黑线在窗口内部——DialogHeaderPanel 的 18° 旋转 LinearGradientBrush 在 AntiAlias
+     下把首行/首列画成半透明抗锯齿暗边（~125,126,134）；改渐变填充时 SmoothingMode.None 后，
+     三窗口 header 首行/首列与相邻行/列逐像素相等（238,242,255 起，最小通道和 728/735）。
+   - 回归：chrome-border-color + header-edge-pixels（共 7 项集成测试）。
+
+D. 扩展与联合验证（0.4.6）
    - node tests/check-syntax.mjs → 25/25
-   - node --test "tests/*.test.js" → 85 passed / 0 failed（duration 181.6 ms）
-   - node tests/browser/run.mjs → 26 passed / 0 failed（含 T21 版本提示）
-   - 打包 dist/fushi-study-bridge-extension-v0.4.5.zip：46 个条目、896,851 字节，
-     SHA-256 d1adbe181b5b1b14edb77d1598516fe5cd67b57192072dc13928aa54d1823b84；
-     解压逐文件 SHA-256 对比 0 缺失 / 0 不一致；解压目录 run.mjs --fast → 25 passed / 0 failed。
-   - 联合端到端（tests/joint/e2e.mjs）：13 passed / 0 failed（真实 0.4.5 exe + 0.4.5 扩展 + mock DeepSeek）。
+   - node --test "tests/*.test.js" → 85 passed / 0 failed
+   - node tests/browser/run.mjs → 27 passed / 0 failed / 0 skipped（含 T22；T22 实测 1.947s）
+   - 打包 dist/fushi-study-bridge-extension-v0.4.6.zip：46 个条目、900,360 字节，
+     SHA-256 1ccbf3bb5c497afd72199f483a55e360c1227c93e08395a7d45f79130d5cc3f6；
+     解压逐文件 SHA-256 对比 0 缺失 / 0 不一致；解压目录 run.mjs --fast → 26 passed / 0 failed
+     （跳过 30 秒 T20；T22 仍运行）。
+   - 联合端到端（tests/joint/e2e.mjs）：13 passed / 0 failed（真实 0.4.6 exe + 0.4.6 扩展 + mock DeepSeek）。
 
-D. 版本检查
+E. 版本检查
    $ node scripts/version.mjs check
-   OK version 0.4.5 is consistent across code, config, tests and current docs.
-   本版 0.4.4 -> 0.4.5 由 set 批量更新 26 个文件 67 处；CHANGELOG、bridge/README.md、证据与
+   OK version 0.4.6 is consistent across code, config, tests and current docs.
+   本版 0.4.5 -> 0.4.6 由 set 批量更新 26 个文件 69 处；CHANGELOG、bridge/README.md、证据与
    SHA256SUMS 人工维护。
 
-E. GitHub Actions CI
+F. GitHub Actions CI
    workflow：.github/workflows/ci.yml（windows-latest；Node 24；bridge + extension 两个任务）
-   - 0.4.3：run 50729790762 / 50730180407 全绿；0.4.4：run 50738206384 / 50738590443 全绿。
-   - 0.4.5：本轮提交后自动执行，结果见
+   - 0.4.3：run 50729790762 / 50730180407 全绿；0.4.4：50738206384 / 50738590443 全绿；
+     0.4.5：50744345538 全绿。
+   - 0.4.6：本轮提交后自动执行，结果见
      https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/workflows/ci.yml
      （bridge：版本检查/构建/96 核心测试/publish/7 集成测试/联合端到端；
-      extension：语法 25/85 单元/打包/解压逐文件 SHA-256 校验/解压包内 26 项隔离 Edge 套件）。
-   - 0.4.4 的完整测试与逐像素外框证据保留在 git 历史与 v0.4.4 Release 说明中。
+      extension：语法 25/85 单元/打包/解压逐文件 SHA-256 校验/解压包内 27 项隔离 Edge 套件）。
 
 说明：本文件仅含合成字幕/测试图像/临时隔离路径与版本哈希，不含真实用户字幕、token 或账号信息。

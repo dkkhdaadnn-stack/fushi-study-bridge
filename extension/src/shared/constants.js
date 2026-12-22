@@ -13,7 +13,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '0.4.5';
+  var VERSION = '0.4.6';
   var EXTENSION_NAME = 'Fushi Study Bridge';
 
   var DEEPSEEK_ORIGIN = 'https://chat.deepseek.com';
@@ -58,9 +58,14 @@
     WS_PING_INTERVAL_MS: 20000,
     WS_CONNECT_TIMEOUT_MS: 8000,
     WS_PONG_TIMEOUT_MS: 45000,
-    /* Auto reconnect backoff (exponential, capped). */
-    RECONNECT_BASE_MS: 800,
-    RECONNECT_MAX_MS: 30000,
+    /* Auto reconnect backoff (exponential, capped). Keep the cap short: the tray
+       may be restarted at any moment, and a 30 s cap made a fresh tray look
+       "stuck" until the user clicked 重新连接. Loopback retries are cheap. */
+    RECONNECT_BASE_MS: 600,
+    RECONNECT_MAX_MS: 4000,
+    /* While the popup/options page is polling state, nudge a disconnected
+       worker at most this often (instead of waiting for the backoff timer). */
+    RECONNECT_UI_NUDGE_MIN_MS: 1200,
     /* chrome.alarms fallback: wakes a sleeping service worker. >= 0.5 min. */
     ALARM_NAME: 'fsb-keepalive',
     ALARM_PERIOD_MINUTES: 0.5,

@@ -105,12 +105,12 @@ internal static class WebSocketTests
         using var doc = JsonDocument.Parse(frame.Text);
         Assert.Equal("ready", doc.RootElement.GetProperty("type").GetString());
         Assert.Equal("FushiStudyBridge", doc.RootElement.GetProperty("server").GetString());
-        Assert.Equal("0.4.5", doc.RootElement.GetProperty("version").GetString());
+        Assert.Equal("0.4.6", doc.RootElement.GetProperty("version").GetString());
 
         Assert.False(harness.Server.HasHelloedClient, "仅握手、未 hello 不应算已连接扩展。");
         Assert.Equal(0, harness.Server.HelloedClientCount);
 
-        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
         await Wait.UntilOrThrowAsync(() => harness.Server.HasHelloedClient, "hello 后服务器应标记已连接");
         Assert.Equal(1, harness.Server.HelloedClientCount);
 
@@ -159,7 +159,7 @@ internal static class WebSocketTests
             Assert.Equal(101, ws.LastStatusCode);
             var ready = await ws.ReadTextAsync();
             Assert.Contains("\"type\":\"ready\"", ready);
-            await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+            await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
             await Wait.UntilOrThrowAsync(() => harness.Server.HasHelloedClient, "重新连接后 hello 应生效");
         }
 
@@ -167,7 +167,7 @@ internal static class WebSocketTests
         await using var ws2 = await RawWsClient.ConnectAsync(port, "/ws?token=" + token);
         Assert.Equal(101, ws2.LastStatusCode);
         await ws2.ReadTextAsync();
-        await ws2.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+        await ws2.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
         await Wait.UntilOrThrowAsync(() => harness.Server.HasHelloedClient, "第二次重连也应成功");
     }
 
@@ -179,7 +179,7 @@ internal static class WebSocketTests
 
         await using var ws = await RawWsClient.ConnectAsync(harness.Port, "/ws?token=" + harness.Token);
         await ws.ReadTextAsync(); // ready
-        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+        await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
         await Wait.UntilOrThrowAsync(() => events.Any(e => e.Kind == BridgeInboundKind.Hello), "应收到 hello 事件");
         await Wait.UntilOrThrowAsync(() => harness.Server.HasHelloedClient, "hello 后已连接");
 
@@ -189,7 +189,7 @@ internal static class WebSocketTests
 
         var list = events.ToList();
         var hello = list.First(e => e.Kind == BridgeInboundKind.Hello);
-        Assert.Equal("0.4.5", hello.Version);
+        Assert.Equal("0.4.6", hello.Version);
         Assert.True(hello.ConnectionId > 0);
 
         var ack = list.First(e => e.Kind == BridgeInboundKind.Ack);
@@ -204,7 +204,7 @@ internal static class WebSocketTests
 
         // 未知 type / 非法 JSON / 非对象 JSON 全部忽略，连接保持可用。
         await ws.SendTextAsync("{\"type\":\"mystery\",\"whatever\":1}");
-        await ws.SendTextAsync("{\"type\":\"set-notifications\",\"enabled\":false}"); // 0.4.5 旧扩展遗留消息：0.4.5 起按未知 type 忽略，不能改弹窗设置。
+        await ws.SendTextAsync("{\"type\":\"set-notifications\",\"enabled\":false}"); // 0.4.6 旧扩展遗留消息：0.4.6 起按未知 type 忽略，不能改弹窗设置。
         await ws.SendTextAsync("{broken json");
         await ws.SendTextAsync("[1,2,3]");
         await ws.SendTextAsync("\"just a string\"");
@@ -237,20 +237,20 @@ internal static class WebSocketTests
         Assert.Equal("{\"type\":\"pong\"}", await ws.ReadTextAsync());
 
         // 126（16 位长度）载荷：带一大段填充的 hello。
-        var hello16 = "{\"type\":\"hello\",\"version\":\"0.4.5\",\"pad\":\"" + new string('x', 300) + "\"}";
+        var hello16 = "{\"type\":\"hello\",\"version\":\"0.4.6\",\"pad\":\"" + new string('x', 300) + "\"}";
         Assert.True(Encoding.UTF8.GetByteCount(hello16) > 125 && Encoding.UTF8.GetByteCount(hello16) < 65536);
         await ws.SendTextAsync(hello16);
         await Wait.UntilOrThrowAsync(() => harness.Server.HasHelloedClient, "16 位长度帧的 hello 应生效");
 
         // 127（64 位长度）载荷：70KB 的 hello 文本（JSON 合法）。
-        var hello64 = "{\"type\":\"hello\",\"version\":\"0.4.5\",\"pad\":\"" + new string('y', 70000) + "\"}";
+        var hello64 = "{\"type\":\"hello\",\"version\":\"0.4.6\",\"pad\":\"" + new string('y', 70000) + "\"}";
         Assert.True(Encoding.UTF8.GetByteCount(hello64) > 65535);
         await ws.SendTextAsync(hello64);
         await ws.SendTextAsync("{\"type\":\"ping\"}");
         Assert.Equal("{\"type\":\"pong\"}", await ws.ReadTextAsync());
 
         // 分片大消息：把 hello 拆成多块（含跨分片 UTF-8 多字节字符）。
-        var helloLarge = "{\"type\":\"hello\",\"version\":\"0.4.5\",\"note\":\"" + new string('あ', 1000) + "\"}";
+        var helloLarge = "{\"type\":\"hello\",\"version\":\"0.4.6\",\"note\":\"" + new string('あ', 1000) + "\"}";
         var bytes = Encoding.UTF8.GetBytes(helloLarge);
         var chunkSize = 7; // 故意跨 UTF-8 序列与代理边界
         var offset = 0;
@@ -321,7 +321,7 @@ internal static class WebSocketTests
         await Wait.UntilOrThrowAsync(() => harness.Server.ConnectionCount == 0, "协议错误后连接应被清理");
         await using var good = await RawWsClient.ConnectAsync(port, "/ws?token=" + token);
         await good.ReadTextAsync();
-        await good.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+        await good.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
         await Wait.UntilOrThrowAsync(() => harness.Server.HasHelloedClient, "协议错误后仍可正常连接");
     }
 
@@ -337,7 +337,7 @@ internal static class WebSocketTests
         await ws1.ReadTextAsync(); // ready
         Assert.False(await server.SendPromptAsync(prompt1), "已握手但未 hello 不应投递。");
 
-        await ws1.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+        await ws1.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
         await Wait.UntilOrThrowAsync(() => server.HasHelloedClient, "ws1 hello");
         Assert.True(await server.SendPromptAsync(prompt1));
 
@@ -359,7 +359,7 @@ internal static class WebSocketTests
         // 第二个 hello 的客户端加入后，prompt 只发给最近连接的那个。
         var ws2 = await RawWsClient.ConnectAsync(harness.Port, "/ws?token=" + harness.Token);
         await ws2.ReadTextAsync();
-        await ws2.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+        await ws2.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
         await Wait.UntilOrThrowAsync(() => server.HelloedClientCount == 2, "两个客户端均应 hello");
 
         var prompt2 = BridgeJson.CreatePrompt(Guid.NewGuid().ToString("D"), "第二个提示词", "current", "作品名", "字幕2", 999);
@@ -392,7 +392,7 @@ internal static class WebSocketTests
 
         await using var ws3 = await RawWsClient.ConnectAsync(harness.Port, "/ws?token=" + harness.Token);
         await ws3.ReadTextAsync();
-        await ws3.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+        await ws3.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
         await Wait.UntilOrThrowAsync(() => server.HasHelloedClient, "ws3 hello");
 
         var prompt3 = BridgeJson.CreatePrompt(Guid.NewGuid().ToString("D"), "重连后收到的提示词", "context", "t", "c", 7);
@@ -420,7 +420,7 @@ internal static class WebSocketTests
         try
         {
             await ws.ReadTextAsync(); // ready
-            await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.5\"}");
+            await ws.SendTextAsync("{\"type\":\"hello\",\"version\":\"0.4.6\"}");
             await Wait.UntilOrThrowAsync(() => harness.Server.HasHelloedClient, "hello");
 
             // 之后既不读也不回 pong（故意不调用 ReadTextAsync，因为它会自动回 pong）。

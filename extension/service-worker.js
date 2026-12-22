@@ -61,6 +61,7 @@ let pingTimer = null;
 let nextPingAt = 0;
 let reconnectAttempt = 0;
 let restartTimer = null;
+let lastConnectAttemptAt = 0;
 
 let connection = {
   status: 'unconfigured',
@@ -396,6 +397,7 @@ function handleConnectionLost(code, reason, wasClean) {
 function openSocket(url) {
   closeSocket('reconnect');
   clearReconnectTimer();
+  lastConnectAttemptAt = Date.now();
   const gen = (wsGeneration += 1);
   wsUrl = url;
   setConnection('connecting', '正在连接桌面助手…');
@@ -589,6 +591,25 @@ function requestRestart(reason) {
     reconnectAttempt = 0;
     connectToBridge({ reason: reason || 'restart', force: true }).catch(function (err) { log('restart crashed', String(err)); });
   }, 60);
+}
+
+/*
+ * When the popup/options page is open it polls UI_GET_STATE. If the tray was
+ * just restarted, waiting for the backoff timer (up to RECONNECT_MAX_MS, or a
+ * sleeping worker's alarm) makes the extension look stuck until the user
+ * clicks 重新连接. Nudge a disconnected worker right away, rate-limited so an
+ * open popup cannot spin while the tray is still down.
+ */
+function nudgeReconnectFromUi() {
+  if (!loaded) return;
+  if (ws && (ws.readyState === WS_OPEN || ws.readyState === WS_CONNECTING)) return;
+  if (connection.status === 'unconfigured') return;
+  if (Date.now() - lastConnectAttemptAt < TIMING.RECONNECT_UI_NUDGE_MIN_MS) return;
+  lastConnectAttemptAt = Date.now();
+  clearReconnectTimer();
+  connectToBridge({ auto: true, reason: 'ui-nudge' }).catch(function (err) {
+    log('ui nudge failed', String(err));
+  });
 }
 
 async function ensureAliveWork() {
@@ -1106,6 +1127,7 @@ async function openOrFocusDeepSeek() {
 async function handleUiMessage(message, sender) {
   if (!message || typeof message.type !== 'string') return { ok: false, error: 'invalid' };
   if (message.type === MSG.UI_GET_STATE) {
+    nudgeReconnectFromUi();
     return { ok: true, state: buildPublicState() };
   }
   if (message.type === MSG.UI_RECONNECT) {

@@ -10,8 +10,8 @@ body:
     id: version
     attributes:
       label: 版本
-      description: Release 版本或 commit（例如 v0.4.5）
-      placeholder: v0.4.5
+      description: Release 版本或 commit（例如 v0.4.6）
+      placeholder: v0.4.6
     validations:
       required: true
   - type: dropdown

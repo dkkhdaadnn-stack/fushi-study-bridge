@@ -436,13 +436,13 @@ async function runSuite() {
     await waitFor(() => ctx.serverA.helloCount >= 1, { timeout: 12000, label: 'hello after options save' });
     const client = ctx.serverA.connections[ctx.serverA.connections.length - 1];
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.4.5');
+    assert.equal(client.hello.version, '0.4.6');
     assert.equal(client.messages[0].type, 'hello', 'hello must be the first frame after connect');
     assert.equal(await getStoredBridgeUrl(), ctx.serverA.url, 'stored URL should be trimmed/normalized');
     assert.equal(parseBridgeUrl(await getStoredBridgeUrl()).ok, true);
 
     const state = await waitForPublic((s) => s.connection.status === 'connected' && s.connection.server === 'FushiStudyBridge', { timeout: 8000, label: 'connected + ready' });
-    assert.equal(state.connection.serverVersion, '0.4.5');
+    assert.equal(state.connection.serverVersion, '0.4.6');
     assert.equal(state.connection.urlMasked.includes('…'), true, 'masked URL must hide the token');
     assert.equal(state.connection.urlMasked.includes(ctx.serverA.token), false);
     assert.equal(await getBadgeText(), 'ON');
@@ -1037,7 +1037,7 @@ async function runSuite() {
     assert.ok(ctx.serverA.connections.length > connsBefore, 'a fresh connection should exist');
     const client = ctx.serverA.latest;
     assert.equal(client.hello.type, 'hello');
-    assert.equal(client.hello.version, '0.4.5');
+    assert.equal(client.hello.version, '0.4.6');
     assert.equal(client.messages[0].type, 'hello');
     assert.ok(badgesSeen.has('!') || badgesSeen.has('…'), 'badge should briefly show a non-ON reconnect state; saw: ' + Array.from(badgesSeen).join(','));
     log('badge values seen during reconnect:', Array.from(badgesSeen).join(' '));
@@ -1102,7 +1102,7 @@ async function runSuite() {
   /* T21: version mismatch hints in popup/options (extension older ↔ helper older) */
   await step('T21 version mismatch: older extension shows reload hint + button; older helper tells user to upgrade; matching hides hint', async () => {
     const before = await getPublicState();
-    assert.equal(before.connection.serverVersion, '0.4.5');
+    assert.equal(before.connection.serverVersion, '0.4.6');
 
     async function reconnectWithHelperVersion(version) {
       ctx.serverA.readyVersion = version;
@@ -1150,7 +1150,7 @@ async function runSuite() {
     log('older helper hint:', popup.versionHintText);
 
     // 3) back to matching versions → hint disappears again
-    await reconnectWithHelperVersion('0.4.5');
+    await reconnectWithHelperVersion('0.4.6');
     await waitFor(async () => {
       const ui = await popupUi();
       return ui.versionHintVisible === false ? ui : null;
@@ -1159,6 +1159,43 @@ async function runSuite() {
       const ui = await optionsUi();
       return ui.versionHintVisible === false ? ui : null;
     }, { timeout: 6000, interval: 120, label: 'options hint hidden after matching versions' });
+  });
+
+  /* T22: tray quit → tray restart → automatic reconnect without clicking 重新连接 */
+  await step('T22 tray restart auto-reconnect: after backoff saturates and tray returns, popup auto-reconnects within 6 s without clicking 重新连接', async () => {
+    ctx.popup = await openPopupPage();
+    await waitForPublic((s) => s.connection.status === 'connected', { timeout: 9000, label: 'connected before tray quit' });
+    const hellosBefore = ctx.serverA.helloCount;
+    await ctx.serverA.close();
+    log('tray quit: mock assistant stopped on port', ctx.serverA.port);
+    await waitFor(async () => {
+      const s = await getPublicState();
+      return s && s.connection.status === 'error' && s.connection.attempt >= 6 ? s : null;
+    }, { timeout: 22000, interval: 150, label: 'reconnect backoff attempts while tray is down' });
+    const down = await getPublicState();
+    assert.equal(down.connection.status, 'error');
+    const uiDown = await waitFor(async () => {
+      const ui = await popupUi();
+      return ui.status === '未连接，自动重试中' ? ui : null;
+    }, { timeout: 3000, interval: 100, label: 'popup shows retry state while tray is down' });
+    assert.match(uiDown.detail, /正在自动重连/);
+
+    const tRestart = Date.now();
+    await ctx.serverA.start();
+    await waitFor(() => ctx.serverA.helloCount >= hellosBefore + 1, {
+      timeout: 6000, interval: 80, label: 'auto hello after tray restart (no reconnect click)'
+    });
+    const elapsed = Date.now() - tRestart;
+    await waitForPublic((s) => s.connection.status === 'connected' && s.connection.serverVersion === '0.4.6', {
+      timeout: 5000, label: 'connected after tray restart'
+    });
+    const uiUp = await waitFor(async () => {
+      const ui = await popupUi();
+      return ui.status === '已连接' ? ui : null;
+    }, { timeout: 5000, interval: 100, label: 'popup connected after tray restart without click' });
+    assert.equal(uiUp.errorVisible, false, 'connection error card should clear after automatic reconnect');
+    assert.ok(elapsed <= 6000, 'automatic reconnect after tray restart should finish within 6 s; took ' + elapsed + ' ms');
+    log('auto reconnect after tray restart:', elapsed + ' ms; popup status:', uiUp.status);
   });
 }
 

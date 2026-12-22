@@ -223,6 +223,20 @@ Edge 加载的是安装目录/解压目录里的扩展副本；替换安装目�
   会误导的重新加载按钮；版本相同/尚未 ready/断开后自动隐藏。旧版扩展没有该 UI，但助手侧
   仍能提示。
 
+## 断线重连与托盘重启（0.4.6）
+
+- 扩展 `service-worker.js` 在 WebSocket 断开/心跳超时后按指数退避重连：`0.6s → 1.2s → 2.4s → 4s`
+  （上限 4 秒，±15% 抖动，连接成功即重置）。0.4.5 及以前上限为 30 秒：退出托盘期间重试次数
+  很快升到上限，再启动托盘时下一次重试可能还在近 27–30 秒后，用户会以为「一直正在重连」而
+  手动点「重新连接」。
+- 0.4.6 起 popup/设置页每秒轮询 `UI_GET_STATE` 时，如果当前断线且没有进行中的连接/退避定时器，
+  worker 会立即 nudge 一次重连（`RECONNECT_UI_NUDGE_MIN_MS = 1200`，避免托盘未启动时空转）。
+  于是重启托盘后打开弹窗通常 1–2 秒自动恢复；不打开弹窗时纯定时器也在 4 秒上限内重试。
+  `chrome.alarms` 每 30 秒兜底、手动「重新连接」按钮与协议均不变。
+- 回归：隔离 Edge E2E **T22** 把 mock 助手停到 `attempt≥6`（弹窗显示「未连接，自动重试中」），
+  再在同一端口/令牌恢复，**不点任何按钮**，断言 6 秒内自动 `hello` 并回到「已连接」；0.4.6
+  实测约 1.9 秒（0.4.5 探针约 26.9 秒）。隔离 Edge 套件 27 项。
+
 ## 测试与持续集成
 
 - **核心/单元测试**：`bridge/tests/FushiStudyBridge.Tests`（自包含运行器，零第三方依赖）；
@@ -236,9 +250,9 @@ Edge 加载的是安装目录/解压目录里的扩展副本；替换安装目�
   托盘状态行、tooltip、WARN 只提示一次；`popup-settings-save` 三轮真实保存与主/分类控件联动；
   `category-gates` 在发布 exe 上用 `WM_HOTKEY` 验证关闭发送结果/警告/错误/总开关时的跳过日志与
   实际行为。需先 publish exe，命令见 `bridge/README.md` §13.1。
-- **扩展测试**：`tests/*.test.js` 纯 Node 单元/契约/静态测试；`tests/browser/run.mjs` 在隔离
-  Edge headless profile 中跑端到端（含 T21 版本不一致提示条/按钮/对齐后隐藏）；`tools/package.mjs`
-  零依赖打包。
+- **扩展测试**：`tests/*.test.js` 纯 Node 单元/契约/静态测试（85 项）；`tests/browser/run.mjs` 在隔离
+  Edge headless profile 中跑端到端（27 项，含 T21 版本不一致提示条/按钮/对齐后隐藏、T22 托盘重启
+  自动重连）；`tools/package.mjs` 零依赖打包。
 - **CI** `.github/workflows/ci.yml`：`bridge` 任务依次运行版本一致性检查、构建、核心测试、
   publish、固定集成测试与联合端到端；`extension` 任务运行语法/单元/契约测试、打包、校验 zip
   与源码逐文件 SHA-256 一致，并在解压后的包内运行完整隔离 Edge 套件。

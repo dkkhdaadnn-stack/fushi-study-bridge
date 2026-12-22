@@ -5,7 +5,7 @@
   var C = globalThis.FushiCore || {};
   var MSG = C.MSG || {};
   var STORAGE_KEYS = C.STORAGE_KEYS || {};
-  var VERSION = C.VERSION || '0.4.5';
+  var VERSION = C.VERSION || '0.4.6';
   var connectionLabel = C.connectionLabel || function (status) { return status || '未知状态'; };
 
   var PHASE_LABELS = {
