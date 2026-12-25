@@ -12,7 +12,7 @@ internal sealed class HotkeyEditorDialog : Form
 {
     private const string RecordingHint = "请按下新的组合键…（Esc 取消）";
     private const string TipsText =
-        "录制时按 Esc 取消，单独按 Backspace / Delete 可清空输入框；支持 Ctrl+A / Ctrl+C / Ctrl+V 等编辑快捷键，以及字母、数字、F1 至 F24、Space、方向键和常用符号键。两个动作不能共用同一个快捷键；若组合键已被其他程序占用，保存后会给出警告。Win 组合可在 settings.json 中手写。";
+        "录制时按 Esc 取消，单独按 Backspace / Delete 可清空输入框；支持 Ctrl+A / Ctrl+C / Ctrl+V 等编辑快捷键、字母、数字、F1 至 F24、Space、方向键和常用符号键，以及鼠标侧键 Mouse4（后退侧键）/ Mouse5（前进侧键）——侧键可单独使用，也可搭配 Ctrl / Alt / Shift。两个动作不能共用同一个快捷键；若快捷键已被其他程序占用，保存后会给出警告。Win 组合可在 settings.json 中手写。";
 
     private readonly HotkeyCaptureBox _contextBox;
     private readonly HotkeyCaptureBox _currentBox;
@@ -24,12 +24,19 @@ internal sealed class HotkeyEditorDialog : Form
     private readonly RoundedButton _saveButton;
     private readonly RoundedButton _cancelButton;
     private readonly RoundedButton _resetButton;
+    private readonly HotkeyManager? _hotkeys;
 
     private int _recordingTarget; // 0 = none, 1 = context, 2 = current
     private string _beforeRecordingText = "";
 
     public HotkeyEditorDialog(string contextHotkey, string currentHotkey)
+        : this(contextHotkey, currentHotkey, null)
     {
+    }
+
+    public HotkeyEditorDialog(string contextHotkey, string currentHotkey, HotkeyManager? hotkeys)
+    {
+        _hotkeys = hotkeys;
         Text = "Fushi Study Bridge";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -59,7 +66,7 @@ internal sealed class HotkeyEditorDialog : Form
             ForeColor = DialogPalette.Muted,
             BackColor = Color.Transparent,
             Margin = new Padding(4, 10, 0, 0),
-            Text = "点击“录制…”或输入框后按下新组合键。录制支持 Ctrl / Alt / Shift 修饰键。",
+            Text = "点击“录制…”或输入框后按下新组合键。支持 Ctrl / Alt / Shift 修饰键与鼠标侧键 Mouse4 / Mouse5（侧键可单独使用）。",
         };
         _saveButton = DialogUi.Button("保存", DialogButtonKind.Primary, "saveHotkeyButton");
         _cancelButton = DialogUi.Button("取消", DialogButtonKind.Secondary, "cancelHotkeyButton");
@@ -132,7 +139,7 @@ internal sealed class HotkeyEditorDialog : Form
 
         var header = DialogUi.Header(
             "自定义快捷键",
-            "点击「录制…」后直接按下想要的组合键，例如 Ctrl+Alt+K；保存后立即重新注册，不会修改 Fushi 本体。",
+            "点击「录制…」后直接按下组合键（例如 Ctrl+Alt+K）或鼠标侧键 Mouse4 / Mouse5；保存后立即重新注册，不会修改 Fushi 本体。",
             58);
         header.Name = "hotkeyDialogHeader";
 
@@ -358,7 +365,15 @@ internal sealed class HotkeyEditorDialog : Form
         box.Recording = true;
         box.Text = RecordingHint;
         (target == 2 ? _currentRecordButton : _contextRecordButton).Text = "按下按键…";
-        SetStatus("正在录制：请按下新的组合键（至少一个 Ctrl / Alt / Shift 修饰键）。", DialogPalette.Primary);
+        var mouseNote = "";
+        if (_hotkeys != null)
+        {
+            mouseNote = _hotkeys.TryBeginMouseCapture(OnMouseCaptured, out var captureError)
+                ? "，或按鼠标侧键 Mouse4 / Mouse5（可单独按）"
+                : $"（鼠标侧键录制不可用：{captureError}）";
+        }
+
+        SetStatus("正在录制：请按下新的组合键（至少一个 Ctrl / Alt / Shift 修饰键）" + mouseNote + "。", DialogPalette.Primary);
         box.Focus();
     }
 
@@ -379,6 +394,7 @@ internal sealed class HotkeyEditorDialog : Form
 
         var box = ActiveBox;
         var button = ActiveRecordButton;
+        _hotkeys?.EndMouseCapture();
         box.Recording = false;
         box.Text = _beforeRecordingText;
         button.Text = "录制…";
@@ -405,6 +421,7 @@ internal sealed class HotkeyEditorDialog : Form
             CancelRecording();
         }
 
+        _hotkeys?.EndMouseCapture();
         _contextBox.Text = BridgeInfo.DefaultHotkey;
         _currentBox.Text = BridgeInfo.DefaultHotkeyCurrent;
         _contextBox.Recording = false;
@@ -443,6 +460,7 @@ internal sealed class HotkeyEditorDialog : Form
         {
             var box = ActiveBox;
             var button = ActiveRecordButton;
+            _hotkeys?.EndMouseCapture();
             box.Recording = false;
             box.Text = "";
             button.Text = "录制…";
@@ -458,13 +476,45 @@ internal sealed class HotkeyEditorDialog : Form
             return;
         }
 
+        FinishRecording(spec!);
+    }
+
+    /// <summary>鼠标侧键录制回调：由 HotkeyManager 的 WH_MOUSE_LL 钩子在 XBUTTON1/2 按下时调用。</summary>
+    private void OnMouseCaptured(int button, HotkeyModifiers modifiers)
+    {
+        if (_recordingTarget == 0)
+        {
+            return;
+        }
+
+        if (!HotkeyParser.TryFromMouseButton(modifiers, button, out var spec, out var error) || spec == null)
+        {
+            SetStatus(error, DialogPalette.Danger);
+            return;
+        }
+
+        FinishRecording(spec);
+    }
+
+    private void FinishRecording(HotkeySpec spec)
+    {
+        _hotkeys?.EndMouseCapture();
         var targetBox = ActiveBox;
         var targetButton = ActiveRecordButton;
         targetBox.Recording = false;
-        targetBox.Text = spec!.CanonicalText;
+        targetBox.Text = spec.CanonicalText;
         targetButton.Text = "录制…";
         _recordingTarget = 0;
-        SetStatus($"已录制：{spec.CanonicalText}。点击“保存”后生效。", DialogPalette.Success);
+        var side = spec.IsMouse
+            ? spec.MouseButton == HotkeyParser.MouseButtonBack ? "（后退侧键）" : "（前进侧键）"
+            : "";
+        SetStatus($"已录制：{spec.CanonicalText}{side}。点击“保存”后生效。", DialogPalette.Success);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _hotkeys?.EndMouseCapture();
+        base.OnFormClosed(e);
     }
 
     private static HotkeyModifiers ToHotkeyModifiers(Keys modifiers)

@@ -1,78 +1,81 @@
-Fushi Study Bridge 0.4.6 — 托盘重启自动重连修复、固定集成测试与 CI 证据（2026-12-22）
-=======================================================================================
+Fushi Study Bridge 0.5.0 — 鼠标侧键全局快捷键、固定集成测试与 CI 证据（2026-12-25）
+====================================================================================
 
-A. 本地固定集成测试（Release；0.4.6 exe 137,090,167 字节 / SHA-256 7ab411f5…d732）
+A. 本地固定集成测试（Release；0.5.0 exe 137,098,359 字节 / SHA-256 99d13218…42a7）
    命令（在 bridge/ 目录）：
      dotnet run --project tests\FushiStudyBridge.IntegrationTests\FushiStudyBridge.IntegrationTests.csproj -c Release -- --exe publish\FushiStudyBridge.exe
-   结果：RESULT: 7 passed, 0 failed (7 tests, 12.2s)
-   关键输出：
-PASS  version-compare
-  chrome-border: DialogPalette.Background #F5F6FA -> COLORREF 0x00FAF6F5 (opaque, not DWMWA_COLOR_NONE)
-PASS  chrome-border-color
-  header-edge: 800x36 top-left=Color [A=255, R=238, G=242, B=255] row0@x8=Color [A=255, R=238, G=242, B=255] row1@x8=Color [A=255, R=238, G=242, B=255] (no dark top/left gradient seam)
-PASS  header-edge-pixels
-PASS  icon-assets
-PASS  version-mismatch-ui（旧扩展 0.4.5 / 匹配 0.4.6 / 新 99.0.0；WARN old=1, old-reconnect=1, matching=1, newer=2）
-PASS  popup-settings-save（三轮真实保存与主/分类联动）
-PASS  category-gates（关闭发送结果/提醒与警告/失败与错误/总开关分别跳过气泡）
+   结果：RESULT: 8 passed, 0 failed (8 tests, 12.4s)
+   列表：version-compare、chrome-border-color、header-edge-pixels、mouse-hotkey、icon-assets、
+         version-mismatch-ui、popup-settings-save、category-gates。
+   新增 mouse-hotkey 输出：
+PASS  mouse-hotkey (43 ms)
+  mouse-hotkey: Mouse4/Ctrl+Mouse5 registered; synthetic XBUTTON1 swallowed + Context fired;
+  Ctrl+Mouse4 left bare Mouse4 passthrough; duplicate rejected; capture hook available
+   它验证：真实 HotkeyManager.Apply("Mouse4","Ctrl+Mouse5") → Registered 2 / Issues 0；
+   用合成的 MSLLHOOKSTRUCT mouseData=(1<<16) 调用真实私有 MouseHookCallback：
+   WM_XBUTTONDOWN(0x020B)→IntPtr(1)，WM_XBUTTONUP(0x020C)→IntPtr(1)（均吞掉），
+   Application.DoEvents 后 Pressed = [Context]；仅绑 Ctrl+Mouse4 时裸 Mouse4 down 返回 0（透传）、
+   无 Pressed；重复 Mouse4 → 1 registered + 1 issue；TryBeginMouseCapture 返回 true；
+   键盘 Ctrl+Alt+Shift+F12 + Mouse5 共存（2 registered）。
 
-B. 托盘退出 → 重启：自动重连修复（0.4.6）
-   用户反馈：退出托盘后扩展显示「未连接，自动重试中」；重启托盘后仍长时间显示正在重连，
-   必须手动点扩展的「重新连接」才恢复。
-   B1. 真实日志（bridge.log）：
-   - 22:03:38 退出托盘（扩展收到 close 帧并关闭）。
-   - 22:04:09 重新启动托盘 0.4.5；22:04:32 才出现 WebSocket 握手成功/扩展 hello（约 23 秒后）。
-   - 22:06:11 再次退出；复现前后扩展状态见用户截图（v0.4.5，未连接，自动重试中，最近错误 22:03）。
-   B2. 根因（隔离 Edge 探针，真实扩展 + mock 助手，弹窗保持打开）：
-   - 0.4.5 断线重连指数退避：0.8 → 1.6 → 3.2 → 6.4 → 12.8 → 25.6 → 30（上限 30 秒，±15%）。
-   - 停掉 mock 助手直到 attempt≥6，再在同一端口/令牌恢复：
-       0.4.5 自动连回耗时 = 26.9 秒（hello 26.9 秒；期间弹窗一直轮询，但未触发新连接尝试）。
-   - 原因：退避在托盘退出期间迅速饱和到 30 秒；重启托盘时下一次自动重试可能还在 27–30 秒后。
-     弹窗每 900ms 的 UI_GET_STATE 轮询只读状态并让 SW 存活，不触发连接；用户自然以为卡死并点按钮。
-   B3. 修复：
-   - TIMING.RECONNECT_BASE_MS=600，RECONNECT_MAX_MS=4000（±15% 抖动；成功连接重置）。
-   - TIMING.RECONNECT_UI_NUDGE_MIN_MS=1200；service-worker.js 新增 nudgeReconnectFromUi()：
-     处理 UI_GET_STATE 时，若当前无 socket/connecting 且状态不是 unconfigured，则立即触发一次
-     connectToBridge（同刻最多每 1.2 秒一次；由 lastConnectAttemptAt 限流；popup 与设置页共用）。
-   - 协议、助手行为、手动「重新连接」、chrome.alarms 30 秒兜底不变；助手仅版本号 0.4.6。
-   B4. 修复后实测：
-   - 隔离 Edge 探针（弹窗打开，停到 attempt≥6 再恢复）：0.4.6 自动连回 **1.7 秒**。
-   - 隔离 Edge 探针（不打开弹窗，纯定时器）：0.4.6 自动连回 **2.1 秒**（0.4.5 约 26.9 秒）。
-   - 新增浏览器 E2E T22：停 mock 助手至 attempt≥6 → 弹窗显示「未连接，自动重试中」→ 同端口/令牌
-     恢复 → 不点击任何按钮 → 6 秒内自动 hello、状态 connected、弹窗「已连接」且错误卡消失。
-     最新运行实测 **1.947 秒** 通过；修复前同场景约 26.9 秒（会超过 6 秒断言而失败）。
+B. 鼠标侧键全局快捷键 — 真实输入探针（bridge/tests/HotkeyMouseProbe，仅本地交互式桌面）
+   运行：dotnet run --project bridge\tests\HotkeyMouseProbe -c Release -- <outDir>
+   方法：真实 HotkeyManager + 真实 HotkeyEditorDialog；SendInput 注入 XBUTTON1/2（可带 Ctrl）；
+   先用 SetWindowsHookEx(WH_MOUSE_LL) 安装“观察钩子”，再让 HotkeyManager 安装它的钩子
+   （后装先调用），因此：若 Manager 吞键，观察钩子收不到；若透传，观察钩子收到 down+up（delta=2）。
+   探针窗口先 SetForegroundWindow 再注入（否则本机前景 Fushi 处于更高完整性会令 SendInput 被 UIPI 静默丢弃）。
+   结果：RESULT: 14 passed, 0 failed (14 checks)
+   PASS  no-bindings side button passes through [observed=2 down=2 up=2]
+   PASS  Apply(Mouse4, Mouse5) registers 2 with no issues [registered=2 issues=0]
+   PASS  Mouse4 triggers Context once and is swallowed [pressed=Context testHookDelta=0]
+   PASS  Mouse5 triggers Current once and is swallowed [pressed=Current testHookDelta=0]
+   PASS  Apply(Ctrl+Mouse4, Mouse5) registers 2
+   PASS  bare Mouse4 does not match Ctrl+Mouse4 (passes through) [pressed=0 testHookDelta=2]
+   PASS  Ctrl+Mouse4 triggers Context and is swallowed [pressed=Context testHookDelta=0]
+   PASS  duplicate Mouse4 rejected (1 registered, 1 issue)
+   PASS  recording captures Mouse4 while bound (no action triggered)
+         [box=Mouse4 pressedDelta=0 status=已录制：Mouse4（后退侧键）。“保存”后生效]
+   PASS  recording captures Ctrl+Mouse5 [box=Ctrl+Mouse5 status=已录制：Ctrl+Mouse5（前进侧键）…]
+   PASS  dialog layout fits (status bottom <= footer top)
+         [statusBottom=599 footerTop=708 tipsBottom=568 dialog={Width=1168, Height=837}]
+   PASS  after dialog close, Mouse4 binding triggers again [pressed=1 hookDelta=0]
+   PASS  after clearing hotkeys, side buttons pass through [testHookDelta=2]
+   PASS  keyboard + mouse coexist (2 registered)
+   说明：第一次 SendInput 前需先注入一次鼠标移动（dx=2,dy=2）让低层钩子链路进入前台输入流；
+   探针已这样做（输出 `move SendInput ret=1 cursor … -> … moveMsgs=1`）。之后 XButton 正常。
+   探针选择 125% 系统 DPI；窗口 1168x837；96 dpi 布局由 HotkeyDialogProbe 验证：
+   tips 872x100 bottom=507，status bottom=536 <= footerTop=550，同键校验 fits=True。
+   回归：核心单元 HotkeyTests 新增鼠标侧键用例（裸侧键、组合、别名、TryFromMouseButton、非法值、
+   重复校验）：**95 passed, 0 failed, 2 skipped（共 97 项）**。
 
-C. 界面黑线修复（0.4.4 / 0.4.5，保留）
-   - 0.4.4：DWMWA_BORDER_COLOR 不再用会留 1px 透明缝的 DWMWA_COLOR_NONE，改为与底色一致的
-     COLORREF 0x00FAF6F5；真实桌面 CopyFromScreen 验证三窗口外框四边 = (245,246,250)。
-   - 0.4.5：真正黑线在窗口内部——DialogHeaderPanel 的 18° 旋转 LinearGradientBrush 在 AntiAlias
-     下把首行/首列画成半透明抗锯齿暗边（~125,126,134）；改渐变填充时 SmoothingMode.None 后，
-     三窗口 header 首行/首列与相邻行/列逐像素相等（238,242,255 起，最小通道和 728/735）。
-   - 回归：chrome-border-color + header-edge-pixels（共 7 项集成测试）。
-
-D. 扩展与联合验证（0.4.6）
+C. 扩展与联合验证（0.5.0；扩展逻辑无改动，仅版本号与产物更新）
    - node tests/check-syntax.mjs → 25/25
    - node --test "tests/*.test.js" → 85 passed / 0 failed
-   - node tests/browser/run.mjs → 27 passed / 0 failed / 0 skipped（含 T22；T22 实测 1.947s）
-   - 打包 dist/fushi-study-bridge-extension-v0.4.6.zip：46 个条目、900,360 字节，
-     SHA-256 1ccbf3bb5c497afd72199f483a55e360c1227c93e08395a7d45f79130d5cc3f6；
-     解压逐文件 SHA-256 对比 0 缺失 / 0 不一致；解压目录 run.mjs --fast → 26 passed / 0 failed
-     （跳过 30 秒 T20；T22 仍运行）。
-   - 联合端到端（tests/joint/e2e.mjs）：13 passed / 0 failed（真实 0.4.6 exe + 0.4.6 扩展 + mock DeepSeek）。
+   - node tests/browser/run.mjs → 27 passed / 0 failed / 0 skipped（含 T22 自动重连）
+   - 打包 dist/fushi-study-bridge-extension-v0.5.0.zip：46 个条目、898,597 字节，
+     SHA-256 5824359d7ef53a3306b53f32803edf5c2cf41f0c844d4c9fa6dafc5a51c878bb；
+     解压逐文件 SHA-256 对比 0 缺失 / 0 不一致；解压目录 run.mjs --fast → 26 passed / 0 failed。
+   - 联合端到端（tests/joint/e2e.mjs）：13 passed / 0 failed（真实 0.5.0 exe + 0.5.0 扩展 + mock DeepSeek）。
 
-E. 版本检查
+D. 版本检查
    $ node scripts/version.mjs check
-   OK version 0.4.6 is consistent across code, config, tests and current docs.
-   本版 0.4.5 -> 0.4.6 由 set 批量更新 26 个文件 69 处；CHANGELOG、bridge/README.md、证据与
+   OK version 0.5.0 is consistent across code, config, tests and current docs.
+   本版 0.4.6 -> 0.5.0 由 set 批量更新 26 个文件 72 处；CHANGELOG、bridge/README.md、证据与
    SHA256SUMS 人工维护。
 
-F. GitHub Actions CI
+E. GitHub Actions CI
    workflow：.github/workflows/ci.yml（windows-latest；Node 24；bridge + extension 两个任务）
-   - 0.4.3：run 50729790762 / 50730180407 全绿；0.4.4：50738206384 / 50738590443 全绿；
-     0.4.5：50744345538 全绿。
-   - 0.4.6：本轮提交后自动执行，结果见
+   - 0.4.3：50729790762 / 50730180407；0.4.4：50738206384 / 50738590443；0.4.5：50744345538；
+     0.4.6：51081911583 均全绿。
+   - 0.5.0：本轮提交后自动执行，结果见
      https://github.com/dkkhdaadnn-stack/fushi-study-bridge/actions/workflows/ci.yml
-     （bridge：版本检查/构建/96 核心测试/publish/7 集成测试/联合端到端；
+     （bridge：版本检查/构建/97 核心测试/publish/8 集成测试/联合端到端；
       extension：语法 25/85 单元/打包/解压逐文件 SHA-256 校验/解压包内 27 项隔离 Edge 套件）。
+
+F. 保留的界面/重连修复摘要
+   - 0.4.4：DWMWA_BORDER_COLOR=对话框底色 COLORREF 0x00FAF6F5（不再用会留透明缝的 COLOR_NONE）。
+   - 0.4.5：DialogHeaderPanel 旋转渐变在 AntiAlias 下的首行/首列暗边 → 填充时 SmoothingMode.None。
+   - 0.4.6：重连退避 30s→4s；popup/设置页轮询断线即 nudge（≤1.2s 一次）→ 重启托盘 1.7s/2.1s 自动连回。
+   - 回归：chrome-border-color、header-edge-pixels、mouse-hotkey 等 8 项固定集成测试；隔离 Edge T22。
 
 说明：本文件仅含合成字幕/测试图像/临时隔离路径与版本哈希，不含真实用户字幕、token 或账号信息。

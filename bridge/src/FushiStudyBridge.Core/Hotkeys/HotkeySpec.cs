@@ -12,10 +12,16 @@ public enum HotkeyModifiers : uint
     Windows = 0x0008,
 }
 
-/// <summary>解析后的全局热键（Win32 RegisterHotKey 语义）。</summary>
-public sealed record HotkeySpec(HotkeyModifiers Modifiers, uint VirtualKey, string KeyName)
+/// <summary>
+/// 解析后的全局热键。键盘热键走 Win32 RegisterHotKey（<see cref="VirtualKey"/> 为虚拟键码）；
+/// 鼠标侧键（Mouse4 / Mouse5）由托盘助手的低级鼠标钩子处理（<see cref="MouseButton"/> 为 XBUTTON1 / XBUTTON2）。
+/// </summary>
+public sealed record HotkeySpec(HotkeyModifiers Modifiers, uint VirtualKey, string KeyName, int MouseButton = 0)
 {
     public const uint ModNoRepeat = 0x4000;
+
+    /// <summary>true 表示这是鼠标侧键绑定（Mouse4 / Mouse5），不是 RegisterHotKey 键盘热键。</summary>
+    public bool IsMouse => MouseButton != 0;
 
     /// <summary>传给 RegisterHotKey 的 fsModifiers：修饰键 + MOD_NOREPEAT（抑制按住时的自动重复）。</summary>
     public uint Win32Modifiers => (uint)Modifiers | ModNoRepeat;
@@ -54,12 +60,33 @@ public sealed record HotkeySpec(HotkeyModifiers Modifiers, uint VirtualKey, stri
 }
 
 /// <summary>
-/// 热键文本解析：修饰键（Ctrl/Control、Alt、Shift、Win/Windows，大小写不敏感，顺序任意，至少一个）
+/// 热键文本解析：修饰键（Ctrl/Control、Alt、Shift、Win/Windows，大小写不敏感，顺序任意）
 /// + 按键（A–Z、0–9、F1–F24、Space、Enter、Esc、方向键及常见符号键名）。按键必须写在最后。
+/// 键盘热键至少需要一个修饰键；鼠标侧键 Mouse4（后退）/ Mouse5（前进）可单独使用，也可搭配修饰键。
 /// </summary>
 public static class HotkeyParser
 {
-    public const string ModifierRequirementMessage = "热键至少需要一个修饰键（Ctrl / Alt / Shift / Win）。";
+    public const string ModifierRequirementMessage =
+        "键盘热键至少需要一个修饰键（Ctrl / Alt / Shift / Win）；鼠标侧键 Mouse4 / Mouse5 可单独使用或搭配修饰键。";
+
+    public const int MouseButtonBack = 1;
+    public const int MouseButtonForward = 2;
+
+    private static readonly Dictionary<string, int> MouseButtonAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Mouse4"] = MouseButtonBack,
+        ["XButton1"] = MouseButtonBack,
+        ["MouseBack"] = MouseButtonBack,
+        ["MouseSide1"] = MouseButtonBack,
+        ["SideButton1"] = MouseButtonBack,
+        ["侧键1"] = MouseButtonBack,
+        ["Mouse5"] = MouseButtonForward,
+        ["XButton2"] = MouseButtonForward,
+        ["MouseForward"] = MouseButtonForward,
+        ["MouseSide2"] = MouseButtonForward,
+        ["SideButton2"] = MouseButtonForward,
+        ["侧键2"] = MouseButtonForward,
+    };
 
     private static readonly Dictionary<string, HotkeyModifiers> ModifierAliases = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -126,6 +153,7 @@ public static class HotkeyParser
         var modifiers = HotkeyModifiers.None;
         string? keyName = null;
         uint virtualKey = 0;
+        var mouseButton = 0;
 
         for (var i = 0; i < tokens.Length; i++)
         {
@@ -154,8 +182,22 @@ public static class HotkeyParser
                 return false;
             }
 
+            if (i == tokens.Length - 1 && MouseButtonAliases.TryGetValue(token, out var resolvedMouseButton))
+            {
+                mouseButton = resolvedMouseButton;
+                keyName = MouseButtonName(resolvedMouseButton);
+                virtualKey = 0;
+                continue;
+            }
+
             if (!TryResolveKey(token, out virtualKey, out var resolvedName))
             {
+                if (MouseButtonAliases.ContainsKey(token))
+                {
+                    error = $"鼠标侧键 {token} 必须放在热键的最后。";
+                    return false;
+                }
+
                 error = $"无法识别的按键：{token}。";
                 return false;
             }
@@ -176,13 +218,13 @@ public static class HotkeyParser
             return false;
         }
 
-        if (modifiers == HotkeyModifiers.None)
+        if (modifiers == HotkeyModifiers.None && mouseButton == 0)
         {
             error = ModifierRequirementMessage;
             return false;
         }
 
-        spec = new HotkeySpec(modifiers, virtualKey, keyName);
+        spec = new HotkeySpec(modifiers, virtualKey, keyName, mouseButton);
         error = "";
         return true;
     }
@@ -245,6 +287,29 @@ public static class HotkeyParser
         error = "";
         return true;
     }
+
+    /// <summary>从鼠标侧键录制器（XBUTTON1=1 / XBUTTON2=2）与当时的修饰键构建规范热键。</summary>
+    public static bool TryFromMouseButton(HotkeyModifiers modifiers, int mouseButton, out HotkeySpec? spec, out string error)
+    {
+        spec = null;
+        if (mouseButton is not (MouseButtonBack or MouseButtonForward))
+        {
+            error = $"不支持的鼠标侧键（按钮 {mouseButton}）；仅支持后退侧键 Mouse4 与前进侧键 Mouse5。";
+            return false;
+        }
+
+        spec = new HotkeySpec(modifiers, 0, MouseButtonName(mouseButton), mouseButton);
+        error = "";
+        return true;
+    }
+
+    /// <summary>鼠标侧键的规范名称：XBUTTON1 → Mouse4（后退），XBUTTON2 → Mouse5（前进）。</summary>
+    public static string MouseButtonName(int mouseButton) => mouseButton switch
+    {
+        MouseButtonBack => "Mouse4",
+        MouseButtonForward => "Mouse5",
+        _ => throw new ArgumentOutOfRangeException(nameof(mouseButton), mouseButton, "不支持的鼠标侧键。"),
+    };
 
     private static bool TryResolveKey(string token, out uint virtualKey, out string keyName)
     {

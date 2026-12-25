@@ -60,6 +60,7 @@ internal static class Program
             ("version-compare", TestVersionCompare),
             ("chrome-border-color", TestChromeBorderColor),
             ("header-edge-pixels", TestHeaderEdgePixels),
+            ("mouse-hotkey", TestMouseHotkey),
             ("icon-assets", TestIconAssets),
             ("version-mismatch-ui", TestVersionMismatchUi),
             ("popup-settings-save", TestPopupSettingsSave),
@@ -204,6 +205,108 @@ internal static class Program
         var inner = bmp.GetPixel(8, 1);
         Console.WriteLine($"  header-edge: {w}x{h} top-left={bmp.GetPixel(0, 0)} row0@x8={edge} row1@x8={inner} (no dark top/left gradient seam)");
         host.Close();
+    }
+
+    /* ================================================================== */
+    /* 1d. Mouse side-button hotkeys: hook registration + synthetic XBUTTON */
+    /* ================================================================== */
+
+    private static void TestMouseHotkey()
+    {
+        var managerType = AppAssembly.GetType("FushiStudyBridge.App.HotkeyManager", true)!;
+        Directory.CreateDirectory(IntegrationRoot);
+        var logger = new BridgeLogger(Path.Combine(IntegrationRoot, "mouse-hotkey.log"));
+        var manager = Activator.CreateInstance(
+            managerType,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            null,
+            new object[] { logger },
+            null)!;
+        try
+        {
+            var pressed = new List<BridgePromptMode>();
+            var pressedEvent = managerType.GetEvent("Pressed", BindingFlags.Instance | BindingFlags.Public)!;
+            Action<BridgePromptMode> handler = mode => pressed.Add(mode);
+            pressedEvent.AddEventHandler(manager, handler);
+            var apply = managerType.GetMethod("Apply", BindingFlags.Instance | BindingFlags.Public)!;
+
+            object Result(params string[] keys)
+            {
+                var result = apply.Invoke(manager, new object?[] { keys[0], keys[1] })!;
+                var registered = (System.Collections.ICollection)result.GetType().GetProperty("Registered")!.GetValue(result)!;
+                var issues = (System.Collections.ICollection)result.GetType().GetProperty("Issues")!.GetValue(result)!;
+                return (registered, issues);
+            }
+
+            var (registered, issues) = ((System.Collections.ICollection, System.Collections.ICollection))Result("Mouse4", "Ctrl+Mouse5");
+            Check(registered.Count == 2 && issues.Count == 0, $"Mouse4 + Ctrl+Mouse5 should register 2 with no issues (registered={registered.Count}, issues={issues.Count})");
+
+            // Synthetic WH_MOUSE_LL XBUTTON1 down/up through the real private hook callback (no OS input needed):
+            // bare Mouse4 is bound, so both down and up must be swallowed (return 1) and Context must fire.
+            var callback = managerType.GetMethod("MouseHookCallback", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var hookStructType = managerType.GetNestedType("MsllHookStruct", BindingFlags.NonPublic)!;
+            var ptr = Marshal.AllocHGlobal(Marshal.SizeOf(hookStructType));
+            try
+            {
+                var info = Activator.CreateInstance(hookStructType)!;
+                hookStructType.GetField("MouseData", BindingFlags.Instance | BindingFlags.Public)!.SetValue(info, (uint)(1 << 16)); // XBUTTON1
+                Marshal.StructureToPtr(info, ptr, false);
+                var downResult = (IntPtr)callback.Invoke(manager, new object[] { 0, new IntPtr(0x020B), ptr })!;
+                Application.DoEvents();
+                var upResult = (IntPtr)callback.Invoke(manager, new object[] { 0, new IntPtr(0x020C), ptr })!;
+                Application.DoEvents();
+                Check(downResult == new IntPtr(1) && upResult == new IntPtr(1), $"XBUTTON1 down/up should be swallowed (down={downResult}, up={upResult})");
+                Check(pressed.SequenceEqual(new[] { BridgePromptMode.Context }), $"Mouse4 should trigger Context once (got: {string.Join(",", pressed)})");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(ptr);
+            }
+
+            // A plain Mouse4 press must not match Ctrl+Mouse4; only the exact modifier set matches.
+            pressed.Clear();
+            (registered, issues) = ((System.Collections.ICollection, System.Collections.ICollection))Result("Ctrl+Mouse4", "Mouse5");
+            Check(registered.Count == 2 && issues.Count == 0, $"Ctrl+Mouse4 + Mouse5 should register (registered={registered.Count}, issues={issues.Count})");
+            ptr = Marshal.AllocHGlobal(Marshal.SizeOf(hookStructType));
+            try
+            {
+                var info = Activator.CreateInstance(hookStructType)!;
+                hookStructType.GetField("MouseData", BindingFlags.Instance | BindingFlags.Public)!.SetValue(info, (uint)(1 << 16));
+                Marshal.StructureToPtr(info, ptr, false);
+                var resultDown = (IntPtr)callback.Invoke(manager, new object[] { 0, new IntPtr(0x020B), ptr })!;
+                Application.DoEvents();
+                Check(resultDown == IntPtr.Zero && pressed.Count == 0, "bare Mouse4 must pass through when only Ctrl+Mouse4 is bound");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(ptr);
+            }
+
+            // Duplicate mouse side-button binding is rejected (unlike keyboard RegisterHotKey failures, no 1409).
+            (registered, issues) = ((System.Collections.ICollection, System.Collections.ICollection))Result("Mouse4", "Mouse4");
+            Check(registered.Count == 1 && issues.Count == 1, $"duplicate Mouse4 should register once with one issue (registered={registered.Count}, issues={issues.Count})");
+
+            // Keyboard + mouse hotkeys coexist.
+            (registered, issues) = ((System.Collections.ICollection, System.Collections.ICollection))Result("Ctrl+Alt+Shift+F12", "Mouse5");
+            Check(registered.Count == 2 && issues.Count == 0, $"keyboard + mouse should coexist (registered={registered.Count}, issues={issues.Count})");
+
+            // Recording capture hook can be started/stopped (used by HotkeyEditorDialog).
+            var beginCapture = managerType.GetMethod("TryBeginMouseCapture", BindingFlags.Instance | BindingFlags.Public)!;
+            var endCapture = managerType.GetMethod("EndMouseCapture", BindingFlags.Instance | BindingFlags.Public)!;
+            var captureArgs = new object?[] { (Action<int, HotkeyModifiers>)((_, _) => { }), "" };
+            var captureOk = (bool)beginCapture.Invoke(manager, captureArgs)!;
+            Check(captureOk, "TryBeginMouseCapture should install/use the mouse hook (" + captureArgs[1] + ")");
+            endCapture.Invoke(manager, null);
+
+            Result("", "");
+            pressed.Clear();
+            pressedEvent.RemoveEventHandler(manager, handler);
+            Console.WriteLine("  mouse-hotkey: Mouse4/Ctrl+Mouse5 registered; synthetic XBUTTON1 swallowed + Context fired; Ctrl+Mouse4 left bare Mouse4 passthrough; duplicate rejected; capture hook available");
+        }
+        finally
+        {
+            ((IDisposable)manager).Dispose();
+        }
     }
 
     /* ================================================================== */

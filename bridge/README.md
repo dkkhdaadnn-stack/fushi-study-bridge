@@ -15,13 +15,13 @@
 
 | 路径 | 说明 |
 |---|---|
-| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.4.6 为 137,090,167 字节，SHA-256 `7ab411f5125e2271b572fa8b2d1266f5f03ab24e77764b293276609c2ec2d732`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
+| `publish/FushiStudyBridge.exe` | **最终产物**：.NET 6 自包含单文件 WinExe（win-x64，0.5.0 为 137,098,359 字节，SHA-256 `99d13218a892e6cbecb2f9da4e3cc26a962d242639e342efed5266bbe73642a7`），目标机无需安装 .NET；通过 `ApplicationIcon` 内嵌 `Assets/FushiStudyBridge.ico` |
 | `src/FushiStudyBridge.Core/` | 核心类库（net6.0，无第三方 NuGet 依赖）：设置、CLI 发现/读取、字幕解析/上下文、Prompt、热键解析、WebSocket 服务、Orchestrator、日志 |
 | `src/FushiStudyBridge.App/` | WinForms 托盘应用（net6.0-windows）：NotifyIcon、菜单、全局热键、剪贴板、气泡、单实例 |
-| `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（96 个用例，含 2 个可选实况测试） |
+| `tests/FushiStudyBridge.Tests/` | 无外部测试框架的自包含 Console 测试运行器（97 个用例，含 2 个可选实况测试） |
 | `tests/FakeFushiCli/` | 测试用假 `fushi_cli`（环境变量切换成功/各类失败/超时/参数回显） |
 | `tests/smoke.ps1` | 对**发布产物**的端到端冒烟脚本（Windows PowerShell 5.1+） |
-| `tests/test-results.txt` | 0.4.6 非 LIVE 测试输出（94 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
+| `tests/test-results.txt` | 0.5.0 非 LIVE 测试输出（95 passed / 0 failed / 2 skipped；LIVE 需 Fushi 正在播放视频） |
 | `tests/smoke-results.txt` | v0.1.0 发布产物实机冒烟输出（ALL CHECKS PASSED） |
 | `tests/smoke-bridge.log` | 冒烟时应用写出的真实日志（已核对不含字幕原文/token） |
 | `tests/smoke-hotkey-conflict.log` | 冒烟第 10 步“重复热键 → 1409 警告但不崩溃”的真实日志 |
@@ -124,7 +124,7 @@ dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -
 | 窗口 | 界面要点 | 截图 / 证据 |
 |---|---|---|
 | **自定义提示词**（`PromptEditorDialog`） | 默认客户区 1020×760，可调整大小（最小 900×700）。上半为「提示词模板」卡片（占位符提示、聚焦描边、下方帮助行），下半为「预览（示例数据）」卡片；底部左侧显示模板/预览字符数与上限，右侧为「恢复默认模板」「取消」「保存」。多行输入改用自绘细滚动条（`ScrollableTextBox` + `SlimScrollBar`）：滚轮、拖动滑块、点击轨道都可用。模板为空时**不再弹系统 MessageBox**，而在帮助行就地显示红色提示并保持窗口打开；点「恢复默认模板」或继续输入后提示复位。预览仍按 120ms 去抖实时刷新。 | `tests/PromptDialogProbe/dialog-preview.png`；`tests/dialog-ui-evidence.txt` A 节（滚动、空模板校验、复位）；`PromptDialogProbe` 同时断言预览含当前句且保存返回 OK |
-| **自定义快捷键**（`HotkeyEditorDialog`） | 默认客户区 920×632，固定窗口。两张白底卡片分别是「发送当前字幕（带上下文）」与「仅当前句」：圆角快捷键输入框 +「录制…」+「清除（禁用）」；下方为浅灰「录制小贴士」卡片，状态行（默认提示/正在录制/已录制/已取消/校验错误）独立放在卡片下方，不会因长文案被裁切。录制链路与 §4.2 完全一致（`HotkeyCaptureBox` 仍在输入框内部并保留原 `Name`）。 | `tests/HotkeyDialogProbe/hotkey-dialog-preview.png`；`tests/dialog-ui-evidence.txt` B/C 节；`HotkeyInputProbe` 17/17 + `--cmdkey` 16/16 通过 |
+| **自定义快捷键**（`HotkeyEditorDialog`） | 默认客户区 920×632，固定窗口。两张白底卡片分别是「发送当前字幕（带上下文）」与「仅当前句」：圆角快捷键输入框 +「录制…」+「清除（禁用）」；下方为浅灰「录制小贴士」卡片（0.5.0 起 3 行，含鼠标侧键 Mouse4 后退 / Mouse5 前进、可单独或搭配修饰键的说明），状态行（默认提示/正在录制/已录制/已取消/校验错误）独立放在卡片下方，不会因长文案被裁切。录制链路与 §4.2 一致（`HotkeyCaptureBox` 仍在输入框内部并保留原 `Name`；鼠标侧键由 `HotkeyManager` 的全局钩子捕获并写入同一输入框）。 | `tests/HotkeyDialogProbe/hotkey-dialog-preview.png`；`tests/dialog-ui-evidence.txt` B/C/I 节；`HotkeyInputProbe` 17/17 + `--cmdkey` 16/16；`HotkeyMouseProbe` 14/14 通过 |
 | **弹窗设置**（`TraySettingsDialog`） | 默认宽 900，高度按实际内容自适应（96 dpi 约 900×669；限制在工作区内），固定窗口。主卡片：总开关「右下角弹窗通知」+ 实时状态「● 已开启 / ○ 已关闭」+ 说明；下方「按通知类型显示」卡片用两列网格列出五个分类药丸开关和说明（发送结果、操作成功提示、提醒与警告、失败与错误、启动提示），右下为「关闭某类后仍会保留」提示块。总开关关闭时五个分类开关即时禁用但保留勾选值，重新开启后恢复；保存写回总开关与五个分类布尔值并立即生效；只保存本机、不写扩展。 | `tests/TraySettingsProbe/tray-settings-preview.png`；`tests/tray-settings-evidence.txt`（三轮真实 `ShowTraySettings` 保存 + 分类门控）；`TraySettingsProbe` 验证初始快照、总开关禁用/恢复、分类独立切换 |
 
 高 DPI 检查（PerMonitorV2，dpi=120 即 125%）：提示词窗口 form 1293×997（client 1275×950）、快捷键窗口 1168×837（client 1150×790）、弹窗设置窗口 1143×762（client 1125×715，内容自适应高度）；三者经 `DrawToBitmap` 渲染并逐张检查，无卡片/提示文字裁切、无底栏重叠。详见 `tests/dialog-ui-evidence.txt` D/F 节。
@@ -170,20 +170,29 @@ Edge 从安装目录加载的是扩展文件副本，升级助手/替换安装�
 ### 4.2 热键语法与行为
 
 - 默认：`Ctrl+Alt+G` = 带上下文；`Ctrl+Alt+Shift+G` = 仅当前句（均可在设置中修改）。
-- 修饰键（大小写不敏感、顺序任意、至少一个）：`Ctrl`/`Control`、`Alt`、`Shift`、`Win`/`Windows`。
+- 修饰键（大小写不敏感、顺序任意）：`Ctrl`/`Control`、`Alt`、`Shift`、`Win`/`Windows`（键盘热键至少一个；鼠标侧键可省略）。
 - 按键（必须写在最后）：`A`–`Z`、`0`–`9`、`F1`–`F24`、`Space`、`Enter`/`Return`、`Tab`、`Esc`/`Escape`、
   `Backspace`、`Delete`/`Del`、`Insert`/`Ins`、`Home`、`End`、`PageUp`/`PgUp`、`PageDown`/`PgDn`、
   `Left`/`Up`/`Right`/`Down`、`Minus`、`Equals`、`Comma`、`Period`、`Slash`、`Backquote`、
   `LeftBracket`、`Backslash`、`RightBracket`、`Quote`、`Semicolon`。
+- 鼠标侧键（0.5.0，可单独使用或搭配任意修饰键）：`Mouse4`（后退侧键 / XBUTTON1）、`Mouse5`（前进侧键 / XBUTTON2）；
+  别名 `XButton1`/`XButton2`、`MouseBack`/`MouseForward`、`MouseSide1`/`MouseSide2`、`SideButton1`/`SideButton2`、
+  `侧键1`/`侧键2` 都规范化为 `Mouse4`/`Mouse5`。例：`hotkey: "Mouse4"`、`hotkeyCurrent: "Ctrl+Mouse5"`。
 - `hotkey` / `hotkeyCurrent` 设为空字符串 = 禁用该热键（仍可用托盘菜单）。
-- 注册走隐藏 `NativeWindow` + `RegisterHotKey`（带 `MOD_NOREPEAT`），退出 `UnregisterHotKey`。
-- 注册失败（如 1409 被其他程序占用、权限不足、配置解析失败）：**不崩溃**，写 WARN 日志 + 托盘气泡提示，
+- 键盘热键注册走隐藏 `NativeWindow` + `RegisterHotKey`（带 `MOD_NOREPEAT`），退出 `UnregisterHotKey`。
+- 鼠标侧键走 `WH_MOUSE_LL` 低级鼠标钩子（仅在至少绑定一个侧键或录制期间安装）：按「侧键 + 当前确切修饰键」
+  匹配（`Mouse4` 与 `Ctrl+Mouse4` 是不同绑定；`Ctrl`/`Alt`/`Shift`/`Win` 由 `GetAsyncKeyState` 读取）。
+  命中时**同时吞掉该次按下的 XBUTTON down 与 up**，避免浏览器同时后退/前进，再 `PostMessage` 给隐藏热键窗口
+  走原有触发路径；未绑定的侧键完全透传。侧键重复绑定（两个动作同一组合）在 `HotkeyEditorDialog` 与
+  `HotkeyManager.Apply` 双层拒绝；键盘侧键与普通热键可以并存。
+- 注册失败（如 1409 被其他程序占用、权限不足、配置解析失败、鼠标钩子安装失败）：**不崩溃**，写 WARN 日志 + 托盘气泡提示，
   另一个热键与托盘菜单仍可用。
 - 两个热键相同时第二个会被拒绝并提示；按键连发由 `MOD_NOREPEAT` + **400ms 去抖**（两种模式共享窗口）共同抑制。
 
 托盘 **「自定义快捷键」**（`HotkeyEditorDialog`）可在界面里录制新组合键：
-点“录制…”或输入框后直接按键；至少需要一个 Ctrl/Alt/Shift 修饰键（**单个修饰键即可**，
-如 `Ctrl+K`），支持字母、数字、F1–F24、Space、方向键及常用符号键；按 Backspace / Delete 或点“清除（禁用）”可留空，
+点“录制…”或输入框后直接按键；键盘热键至少需要一个 Ctrl/Alt/Shift 修饰键（**单个修饰键即可**，
+如 `Ctrl+K`），支持字母、数字、F1–F24、Space、方向键及常用符号键；也可以**直接按鼠标侧键**录成
+`Mouse4` / `Mouse5`（可单按，或按住 Ctrl/Alt/Shift 再按侧键）。按 Backspace / Delete 或点“清除（禁用）”可留空，
 “恢复默认快捷键”还原 `Ctrl+Alt+G` / `Ctrl+Alt+Shift+G`。保存写回 `settings.json` 并
 立即 `HotkeyManager.Apply` 重新注册，结果用气泡提示；两个动作相同会在对话框里被拒绝。
 Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift+G`）后重新加载。
@@ -194,6 +203,9 @@ Win 修饰键录制支持有限，可在 `settings.json` 手写（如 `Win+Shift
 `WndProc` 层先接管按键。这样 `Ctrl+A`、`Ctrl+C`、`Ctrl+V`、`Ctrl+X`、`Ctrl+Z`、
 `Ctrl+Y`、`Ctrl+Backspace`、`Ctrl+Delete` 等会被编辑控件提前处理的“单个 Ctrl + 其他键”
 也能被录下来（普通 `KeyDown` 收不到这些键）。详见 `docs/2026-12-20-hotkey-recording-fix.md`。
+鼠标侧键录制不经过文本框按键消息：`HotkeyEditorDialog` 在开始录制时调用
+`HotkeyManager.TryBeginMouseCapture`，钩子捕获下一次 XBUTTON1/2 的按下（同时读取当时的修饰键），
+优先于已绑定的侧键热键（只录入、不触发），随后 `EndMouseCapture`；取消/失焦/保存/关闭窗口都会释放录制状态。
 
 ---
 
@@ -457,8 +469,8 @@ bridge/
 │  ├─ WinFormsUiBridge.cs      UI 线程 marshal/气泡/STA 剪贴板
 │  └─ TrayIconFactory.cs       运行时绘制托盘/标题栏图标；RenderBitmap 同源导出扩展 PNG
 └─ tests/
-├─ FushiStudyBridge.Tests/  96 个测试（见 §13）
-├─ FushiStudyBridge.IntegrationTests/ 固定集成测试（7 项：版本比较/边框色/横幅边界像素/图标/版本提示/保存/门控，见 §13）
+├─ FushiStudyBridge.Tests/  97 个测试（见 §13）
+├─ FushiStudyBridge.IntegrationTests/ 固定集成测试（8 项：版本比较/边框色/横幅边界像素/鼠标侧键/图标/版本提示/保存/门控，见 §13）
    ├─ FakeFushiCli/            测试用假 CLI（scenario 由环境变量切换）
    ├─ smoke.ps1                发布产物端到端冒烟
    ├─ test-results.txt         最终测试输出
@@ -466,10 +478,11 @@ bridge/
    ├─ TrayMenuProbe/           托盘菜单离屏预览探针与 tray-menu-preview*.png（含 version-mismatch）
    ├─ PromptDialogProbe/       提示词窗口探针、滚动/空模板校验断言与 dialog-preview.png
    ├─ HotkeyDialogProbe/       快捷键窗口探针（录制、同键校验、布局）与 hotkey-dialog-preview.png
-   ├─ HotkeyInputProbe/        Win32 按键消息驱动的录制链路探针
+├─ HotkeyInputProbe/        Win32 按键消息驱动的录制链路探针
+├─ HotkeyMouseProbe/        鼠标侧键探针：真实 WH_MOUSE_LL 钩子 + SendInput XBUTTON1/2 + 录制（仅本地交互式桌面）
    ├─ TraySettingsProbe/       弹窗设置窗口探针与 tray-settings-preview.png
    ├─ TrayIconExportProbe/     用托盘同款绘制代码导出扩展 assets/icons/*.png
-   ├─ integration-evidence.txt 0.4.3–0.4.6 固定集成测试输出、外框/横幅暗边/托盘重启自动重连实测与 CI 运行记录
+   ├─ integration-evidence.txt 0.4.3–0.5.0 固定集成测试输出、外框/横幅暗边/自动重连/鼠标侧键实测与 CI 运行记录
    ├─ tray-settings-evidence.txt 0.4.1 实测（0.4.2 沿用）弹窗设置真实保存/分类门控/三轮往返记录
    ├─ dialog-ui-evidence.txt   0.4.1 实测（0.4.2 沿用）二级对话框探针/高 DPI/DWM 边框验证记录
    └─ icon-evidence.txt        0.4.2 扩展与托盘图标统一的导出尺寸/哈希/截图验证记录
@@ -484,7 +497,7 @@ bridge/
 ```powershell
 cd C:\path\to\fushi-study-bridge\bridge
 
-# 普通测试（跳过 LIVE）：94 passed, 2 skipped
+# 普通测试（跳过 LIVE）：95 passed, 2 skipped
 dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj -c Release
 
 # 包含实况测试（需要 Fushi 正在运行、打开带字幕的视频、当前 cue 非空；只读）
@@ -494,7 +507,7 @@ dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj 
 # 过滤：位置参数按测试名子串过滤；--filter=子串 也可以
 dotnet run --project tests\FushiStudyBridge.Tests\FushiStudyBridge.Tests.csproj -c Release -- "Settings:"
 
-# 固定集成测试（需先 publish exe；覆盖版本比较、DWM 边框色、图标一致、版本提示、弹窗保存三轮、分类门控）
+# 固定集成测试（需先 publish exe；覆盖版本比较、DWM 边框色、横幅边界像素、鼠标侧键、图标一致、版本提示、弹窗保存三轮、分类门控）
 dotnet publish src\FushiStudyBridge.App\FushiStudyBridge.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o publish
 dotnet run --project tests\FushiStudyBridge.IntegrationTests\FushiStudyBridge.IntegrationTests.csproj -c Release -- --exe publish\FushiStudyBridge.exe
 
@@ -503,17 +516,17 @@ node scripts\version.mjs check
 ```
 
 测试运行器是自包含 Console 程序（无 xUnit/NUnit 依赖），任一失败返回非零退出码。
-`tests/test-results.txt` 保存了 0.4.6 不带 `--live` 运行的完整输出（94 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
+`tests/test-results.txt` 保存了 0.5.0 不带 `--live` 运行的完整输出（95 passed / 0 failed / 2 skipped）。启用 `--live` 需要 Fushi 正在播放带字幕的视频。
 固定集成测试由 `tests/FushiStudyBridge.IntegrationTests` 运行，需已发布 exe 与已构建的 `FakeFushiCli`；CI 在 publish 之后执行。
 
 ### 13.2 最终结果（2026-12-21）
 
 - `dotnet build FushiStudyBridge.sln -c Release`：**0 warning / 0 error**。
-- 0.4.6 普通测试（不带 `--live`）：**94 passed, 0 failed, 2 skipped**（共 96 项；跳过项为两条 LIVE）。
+- 0.5.0 普通测试（不带 `--live`）：**95 passed, 0 failed, 2 skipped**（共 97 项；跳过项为两条 LIVE）。
 - LIVE 实况测试需 Fushi 正在运行并打开带字幕的视频；本次发布前环境未在播放视频，因此这两项跳过。v0.1.0 的实机 LIVE 结果仍为 2/2（只读读取与上下文逻辑未变）。
 - 发布产物冒烟（`tests/smoke.ps1`）：v0.1.0 的实机结果为 **ALL CHECKS PASSED**（见 §13.4）；脚本需要 Fushi 正在播放带字幕的视频。
-- 0.4.6 固定集成测试：**7 passed / 0 failed**（约 12.2 秒）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **27/27**（新增 T22 托盘重启自动重连）；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
-- 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；弹窗设置保存往返与门控已固化进固定集成测试。
+- 0.5.0 固定集成测试：**8 passed / 0 failed**（约 12.4 秒；新增 `mouse-hotkey`）；联合端到端 **13 / 13**；扩展单元 **85/85**、隔离浏览器 **27/27**；完整结果见 §13.4 与 `tests/integration-evidence.txt`。
+- 二级对话框界面由 `PromptDialogProbe`、`HotkeyDialogProbe`、`HotkeyInputProbe`、`HotkeyMouseProbe`、`TraySettingsProbe`、`TrayMenuProbe` 与 125% 高 DPI 检查覆盖；弹窗设置保存往返与门控、鼠标侧键注册/录制/吞键已固化进固定集成测试与探针。
 - CI：`.github/workflows/ci.yml` 在 `windows-latest` 运行 `bridge` 与 `extension` 两个任务；前者执行版本检查、构建、核心测试、publish、固定集成测试与联合端到端，后者执行扩展语法/单元/契约测试、打包、zip 逐文件校验与解压后的完整隔离 Edge 套件。已实测通过：0.4.3 的 run `50729790762`/`50730180407`、0.4.4 的 run `50738206384` 均两任务全绿；记录见 `tests/integration-evidence.txt` E 节与 Actions 页面。
 
 ### 13.3 覆盖范围（96 用例）
@@ -539,7 +552,7 @@ node scripts\version.mjs check
 
 **0.4.1–0.4.2 菜单标签、窗口边框、通知分类与图标统一验证（2026-12-21）：**
 
-- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放渲染 440×488 预览，二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」（无省略号）；截图顶部显示当前构建版本号 v0.4.6。`tray-menu-preview-version-mismatch.png` 另展示失配头部 `已连接扩展 0.4.5 · 请重新加载扩展`。弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。
+- **菜单标签与版本**：`TrayMenuProbe` 以 1.25 缩放渲染 440×488 预览，二级入口为「自定义提示词」「自定义快捷键」「弹窗设置」（无省略号）；截图顶部显示当前构建版本号 v0.5.0。`tray-menu-preview-version-mismatch.png` 另展示失配头部 `已连接扩展 0.4.6 · 请重新加载扩展`。弹窗设置对话框的标题、无障碍名、footer 与保存/取消/失败日志同步改名。
 - **窗口外框（0.4.4）**：0.4.1–0.4.3 的 `DWMWA_COLOR_NONE` 只是不绘制 DWM 边框，留下 1px 透明框区（深色背景透出时仍是黑线），且窗口表面截图不含 DWM 框导致误判。0.4.4 改为把 `DWMWA_BORDER_COLOR` 设为与底色一致的不透明 COLORREF（#F5F6FA → `0x00FAF6F5`）；真实桌面 `CopyFromScreen` 逐像素验证三个对话框（125%）：左右底边与顶边外框像素均为 `(245,246,250)`，与相邻内容一致；修复前左外框像素为 `(10,10,10)`。原生标题栏、关闭按钮、圆角、阴影保留；集成测试 `chrome-border-color` 拒绝回退到 `DWMWA_COLOR_NONE`。**注意：这不是用户截图里仍看到的内部黑线，见下一条。**
 - **品牌横幅暗边（0.4.5，用户看到的那条线）**：用户 0.4.4 截图（1166×834，自定义快捷键，125%）逐像素测量：窗口外框已是底色，但客户区首行 y=40 整行 `(122,122,128)`、首列 x=7 在 y=41–162（header 高度）整列 `(119,121,128)`。根因：`DialogHeaderPanel.OnPaintBackground` 用 18° 旋转 `LinearGradientBrush` 填充时 `SmoothingMode=AntiAlias`，GDI+ 把首行/首列画成半透明抗锯齿边，叠在黑色双缓冲底上约 `(125,126,134)`；用真实 `DialogHeaderPanel` 单独 `DrawToBitmap` 即可复现（首行 `(125,126,134)` vs 第二行 `(238,242,255)`）。0.4.5 在渐变填充期间改为 `SmoothingMode.None`，之后恢复 `AntiAlias` 画圆形装饰与底部浅色描边。真实桌面截屏验证三窗口：弹窗设置/自定义提示词/自定义快捷键的 header 首行与第二行、首列与第二列多处采样逐像素相等（238,242,255 起，最小通道和 728/735），不再有长条深色行/列；外框四边仍 `(245,246,250)`。固定集成测试 `header-edge-pixels` 渲染真实 header 防回退。详见 `tests/dialog-ui-evidence.txt` H 节。
 - **提示词窗口**（`PromptDialogProbe`，真实 `PromptEditorDialog`）：1020×760；预览含当前句、模板值含 `{{cue}}`、保存返回 OK；自绘细滚动条可由滚轮驱动（首可见行 0→3），点击轨道跳到末尾（3→7），再拖动滑块回到顶部（7→0）；把模板改为空白点保存时窗口**保持打开**并就地显示错误，点「恢复默认模板」后恢复默认模板与帮助提示。见 `tests/dialog-ui-evidence.txt` A 节。
@@ -582,7 +595,18 @@ node scripts\version.mjs check
 - **修复**：退避改为 `0.6s → 1.2s → 2.4s → 4s`（上限 **4 秒**）；popup/设置页轮询 `UI_GET_STATE` 时若断线且无进行中的连接/重试，立即 nudge 一次重连（同一时刻最多每 1.2 秒一次）。协议、助手行为、手动重连按钮与 30 秒 alarm 兜底不变；助手仅随版本号更新。
 - **实测**：隔离 Edge 探针 0.4.6 弹窗打开时 **1.7 秒**自动连回；不打开弹窗纯定时器 **2.1 秒**。新增浏览器 E2E **T22**：mock 助手停止至 `attempt≥6` → 弹窗显示「未连接，自动重试中」→ 同端口/令牌恢复后不点任何按钮 → 6 秒内自动 `hello`、回到「已连接」且错误卡消失；实测 **1.947 秒**通过。隔离 Edge 套件 **27/27**；解压包 `--fast` **26/26**；扩展单元 85/85；联合端到端 13/13。
 
-**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.4.6 本次环境无播放视频而跳过）：**
+**0.5.0 鼠标侧键全局快捷键（2026-12-25）：**
+
+- **语法/解析**：`Mouse4`（后退侧键 XBUTTON1）、`Mouse5`（前进侧键 XBUTTON2），可单独使用或搭配 Ctrl / Alt / Shift / Win；别名 `XButton1/2`、`MouseBack/Forward`、`MouseSide1/2`、`SideButton1/2`、`侧键1/2` 规范化为 `Mouse4/5`。`HotkeySpec` 新增 `MouseButton`（0=键盘，1/2=侧键）与 `IsMouse`；`HotkeyParser.TryFromMouseButton` 供录制器使用；键盘热键「至少一个修饰键」规则不变。
+- **运行**：`HotkeyManager` 在存在侧键绑定或录制期间安装 `WH_MOUSE_LL` 全局低级鼠标钩子；按「侧键 + 当时确切修饰键」查表（`Mouse4` 与 `Ctrl+Mouse4` 为不同绑定）。命中时吞掉 down 与 up（用第二个测试钩子验证透传数为 0），`PostMessage` 给隐藏热键窗口后走原 `Pressed → StartTrigger`；未绑定侧键/不匹配修饰键原样透传。键盘 `RegisterHotKey` 路径不变；重复侧键被拒绝；`TryBeginMouseCapture` 录制优先于触发热键。
+- **界面**：`HotkeyEditorDialog` 新增 3 参数构造（`HotkeyManager?`；2 参数探针构造保留），副标题/状态行/录制小贴士说明侧键；录制中直接按侧键即可，状态显示 `已录制：Mouse4（后退侧键）…` / `Ctrl+Mouse5（前进侧键）`；取消/失焦/清空/恢复默认/保存/关闭均释放录制。125% 截图与 96 dpi 96→125% 布局均无重叠（96 dpi `statusBottom=536 ≤ footerTop=550`；125 dpi `599 ≤ 708`；小贴士 3 行）。
+- **验证**：
+  - 核心单元新增 `Hotkey: mouse side buttons Mouse4/Mouse5 …`：解析/别名/组合/`TryFromMouseButton`/非法值/重复校验（总计 **97 项：95 passed + 2 skipped**）。
+  - 固定集成测试 **`mouse-hotkey`**（第 8 项）：真实 `HotkeyManager.Apply("Mouse4","Ctrl+Mouse5")` 2 项注册 0 issues；对真实 `MouseHookCallback` 注入合成 XBUTTON1：down/up 均返回 1 吞掉且 `Pressed=Context`；仅绑 `Ctrl+Mouse4` 时裸 Mouse4 返回 0 透传；重复 Mouse4 → 1 注册 + 1 issue；`TryBeginMouseCapture` 可用；键盘+鼠标共存。固定集成 **8/8**（12.4 秒）。
+  - 本地真实输入探针 `HotkeyMouseProbe`（`SendInput` 注入 XBUTTON1/2，探针窗口前台；用先安装的第二个钩子观察 Manager 是否透传）：**14/14** 通过——无绑定时侧键透传（testHookDelta=2）；`Mouse4→Context`、`Mouse5→Current` 各触发一次且被吞（delta=0）；`Ctrl+Mouse4` 命中而裸 Mouse4 透传（delta=2）；录制中按已绑定的 Mouse4 录成 `Mouse4` 且 `pressedDelta=0`；按住 Ctrl 按 XButton2 录成 `Ctrl+Mouse5`；对话框关闭后 Mouse4 绑定仍生效；清空后侧键恢复透传；键盘+鼠标 2 项注册。
+  - 扩展无逻辑改动（仅版本 0.5.0）：语法 25/25、单元 85/85、隔离 Edge 27/27、打包 46 条目 / 898,597 字节 / 解压逐文件 SHA-256 一致 / `--fast` 26/26；联合端到端 13/13。
+
+**LIVE 测试（v0.1.0 只读，2026-12-20，Fushi 视频暂停；0.5.0 本次环境无播放视频而跳过）：**
 
 - 发现：`registry` → `<Fushi 安装目录>\fushi_cli.exe`（路径已脱敏）；注册表 `InstallLocation` 也命中其安装目录。
 - 真实字幕：`episode.ja.srt`（文件名已脱敏），`format=srt, encoding=utf-8, cues=367`。
@@ -649,10 +673,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 
 ## 15. 已知限制与注意事项
 
-- **仅 Windows x64**；`publish` 为 win-x64 自包含。使用 WinForms 与 Win32 `RegisterHotKey`（不跨平台）。
+- **仅 Windows x64**；`publish` 为 win-x64 自包含。使用 WinForms、Win32 `RegisterHotKey` 与 `WH_MOUSE_LL`（不跨平台）。
 - **二级对话框外观**：固定浅色主题（不跟随系统深色模式/不提供主题切换），沿用原生标题栏；Windows 11 上 DWM 的 1px 外框色设为与对话框底色一致（0.4.4；不要使用会留下透明缝的 `DWMWA_COLOR_NONE`），旧版 Windows 保留系统默认边框；品牌横幅渐变填充关闭抗锯齿（0.4.5），避免旋转 `LinearGradientBrush` 在首行/首列留下深色暗边。高 DPI 通过 WinForms `AutoScaleMode.Dpi` + 自绘按 `DeviceDpi` 缩放，已在 125%（dpi=120）下逐张检查；超宽/超低分辨率或 150% 以上缩放未做实机自动化验证。提示词窗口可调整大小但有最小尺寸，快捷键固定；弹窗设置高度按内容自适应并限制在工作区内；表单内容超出窗口高度时不提供整表滚动。
 - **弹窗设置**：托盘菜单「弹窗设置」含「右下角弹窗通知」总开关 + 「发送结果」「操作成功提示」「提醒与警告」「失败与错误」「启动提示」五个分类开关；通知分类之外没有更细的逐事件开关（例如“已发送”和“已排队”共用「发送结果」）。启动时若同时有多条启动检查，仍汇总为一条启动气泡，其分类取其中最高严重级别对应的分类。提示词与快捷键各有对话框；其余设置改 `settings.json` 后点“重新加载设置”。没有安装器/自动更新/自动开机。
-- **热键可能被占用**（1409 等）：该热键不可用，但另一个热键/托盘菜单仍可用，并会气泡+日志说明；没有自动换键。
+- **热键可能被占用**（1409 等）：该热键不可用，但另一个热键/托盘菜单仍可用，并会气泡+日志说明；没有自动换键。鼠标侧键由全局钩子捕获，不经过 `RegisterHotKey`：绑定后会吞掉该侧键（浏览器默认后退/前进随之被接管，这是绑定生效的预期行为）；未绑定的侧键不受影响。鼠标驱动软件把侧键改写成键盘宏/DPI 切换等其他功能时，本工具无法识别。`WH_MOUSE_LL` 需要托盘助手在交互式桌面会话中运行（RDP 断开/无桌面时本来就不可用）。
 - **托盘通知**依赖 Windows 通知区域；专注助手/通知设置可能把它收进通知中心或不弹；关键错误同时写日志。可在弹窗设置关闭总开关或按分类关闭；关闭后只跳过气泡，实际发送/复制、日志、托盘状态与扩展最近错误仍在。
 - **剪贴板**需交互式桌面会话；被其它程序占用时会重试（6 次），失败则气泡“未能复制提示词”。无桌面/RDP 断开时托盘不可用。
 - **默认数据目录不可写**时（权限/受限环境）：应用以内存默认值继续运行并警告，但不会持久化设置/token；请用 `--data-dir` 指向可写目录。
@@ -701,5 +725,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
 - [x] 窗口边框真正修复（0.4.4）：放弃会留下透明 1px 缝的 `DWMWA_COLOR_NONE`，改为与底色一致的不透明 DWM 边框色（`ToColorRef` → `0x00FAF6F5`）；真实桌面截屏逐像素验证三个二级窗口（修复前左框 (10,10,10) → 修复后 (245,246,250)）；集成测试 `chrome-border-color` 防回退。
 - [x] 品牌横幅黑线真正修复（0.4.5）：用户 0.4.4 截图定位到窗口内部 header 首行/首列（y=40 行 (122,122,128)、x=7 列 (119,121,128)）；根因是旋转渐变在 AntiAlias 下的半透明首行/首列叠黑色双缓冲底；改为渐变填充时 `SmoothingMode.None`；真实桌面截屏验证三个窗口 header 首行/首列与次行/次列逐像素相等；集成测试 `header-edge-pixels` 防回退。
 - [x] 托盘退出再启动自动重连（0.4.6）：重连退避上限 30s→4s；popup/设置页 `UI_GET_STATE` 轮询时断线立即 nudge（每 1.2s 最多一次）；探针 26.9s→1.7s（弹窗）/2.1s（无弹窗）；新增隔离 Edge E2E T22（停服到 attempt≥6 → 恢复 → 6 秒内自动连回、无需点击）实测 1.947s；套件 27/27、解压 `--fast` 26/26。
-- [x] 构建/测试/publish：Release 0 warn/0 error；0.4.6 非 LIVE **94 passed + 2 skipped**（96 项）；固定集成测试 7/7；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
+- [x] 鼠标侧键全局快捷键（0.5.0）：`HotkeyParser` 支持 `Mouse4`/`Mouse5`（单独或搭配修饰键、常见别名）；`HotkeyManager` `WH_MOUSE_LL` 钩子精确匹配、吞 down/up、透传未绑定侧键、录制优先；`HotkeyEditorDialog` 录制与提示；新增单元测试（97 项总数）、集成 `mouse-hotkey`（8/8）与本地 `HotkeyMouseProbe` 14/14；扩展/联合套件通过。
+- [x] 构建/测试/publish：Release 0 warn/0 error；0.5.0 非 LIVE **95 passed + 2 skipped**（97 项）；固定集成测试 8/8；联合端到端 13/13；v0.1.0 实机冒烟 ALL CHECKS PASSED；自包含单文件在 `bridge/publish/`。
 - [x] 只读 Fushi，未启动额外 Fushi，未改 Fushi 数据；未写注册表 Run/开机启动。

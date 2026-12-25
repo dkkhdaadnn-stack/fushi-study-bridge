@@ -13,7 +13,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '0.4.6';
+  var VERSION = '0.5.0';
   var EXTENSION_NAME = 'Fushi Study Bridge';
 
   var DEEPSEEK_ORIGIN = 'https://chat.deepseek.com';

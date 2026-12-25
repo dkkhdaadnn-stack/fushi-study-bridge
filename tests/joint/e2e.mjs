@@ -183,7 +183,7 @@ try {
   }, { timeout: 20000, interval: 150, label: 'extension connected to real bridge' });
 
   check('real bridge handshake: extension reaches connected state with server= FushiStudyBridge', () => {
-    assert.equal(connected.connection.serverVersion, '0.4.6');
+    assert.equal(connected.connection.serverVersion, '0.5.0');
     assert.ok(String(connected.connection.urlMasked).includes('…'));
   });
   await waitForLogText('扩展已连接');

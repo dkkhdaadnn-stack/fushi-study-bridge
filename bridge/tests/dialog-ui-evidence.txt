@@ -1,5 +1,5 @@
-Fushi Study Bridge 0.4.1–0.4.5 — secondary dialog UI evidence (2026-12-21)
-========================================================================
+Fushi Study Bridge 0.4.1–0.5.0 — secondary dialog UI evidence (2026-12-21..25)
+=============================================================================
 
 A. PromptEditorDialog (real dialog via reflection; 96 dpi)
   shown title=Fushi Study Bridge templateBoxes=1 extraBoxes=0
@@ -105,6 +105,39 @@ H. Header seam — REAL root cause and fix in 0.4.5 (DialogHeaderPanel gradient 
   - Regression guard: fixed integration test `header-edge-pixels` (7th test) renders the real
     DialogHeaderPanel and asserts row0/col0 are light and match row1/col1 (would fail on 0.4.4:
     ~125 vs ~238).
+
+I. Mouse side-button hotkeys — dialog + global hook evidence in 0.5.0 (2026-12-25)
+  UI changes:
+  - HotkeyEditorDialog subtitle/status/tips now mention Mouse4 (back side button) / Mouse5 (forward
+    side button), usable alone or with Ctrl/Alt/Shift. The tips card is 3 lines at 96 dpi.
+  - Dialog default client 920x632 is unchanged. Layout measurements: 96 dpi (HotkeyDialogProbe)
+    tips card 872x100 at (24,407), bottom 507; status (28,517) 255x19; same-hotkey error state
+    statusBottom=536 <= footerTop=550. 125 dpi (HotkeyMouseProbe, real dialog 1168x837):
+    tipsBottom=568, statusBottom=599, footerTop=708. No clipping/overlap.
+  - Regenerated preview: bridge/tests/HotkeyDialogProbe/hotkey-dialog-preview.png (mouse hints
+    visible; `已录制：Ctrl+Alt+K` status).
+  - Recording flow: BeginRecording calls HotkeyManager.TryBeginMouseCapture; pressing a side button
+    records Mouse4/Mouse5 (with modifiers if held) and takes precedence over bound mouse hotkeys
+    (pressedDelta=0 while recording). Cancel/LostFocus/Clear/Reset/Save/FormClosed call EndMouseCapture.
+    Recorded texts verified: `Mouse4` (status `已录制：Mouse4（后退侧键）…`) and `Ctrl+Mouse5`
+    (status `已录制：Ctrl+Mouse5（前进侧键）…`); layout above was measured in that state.
+  Real input probe (bridge/tests/HotkeyMouseProbe; SendInput XBUTTON1/2 + real WH_MOUSE_LL hook +
+  a previously installed second hook to observe pass-through; foreground = probe window):
+    14 / 14 checks passed:
+    - no bindings: XButton1 down+up both pass through to test hook (testHookDelta=2);
+    - Mouse4 -> Context once, swallowed (testHookDelta=0); Mouse5 -> Current once, swallowed;
+    - Ctrl+Mouse4 binding: bare Mouse4 passes through (delta=2, no trigger); Ctrl held + Mouse4 ->
+      Context once, swallowed; exact modifiers only;
+    - duplicate Mouse4 rejected: 1 registered, 1 issue;
+    - recording Mouse4 while Mouse4 is bound: box=Mouse4, pressedDelta=0 (capture wins);
+    - recording Ctrl+Mouse5: box=Ctrl+Mouse5;
+    - dialog closed: Mouse4 binding still fires; cleared: side button passes through again;
+    - keyboard Ctrl+Alt+G + Mouse4 coexist (2 registered).
+  Fixed integration test `mouse-hotkey` (8th test): real Apply("Mouse4","Ctrl+Mouse5") -> 2
+  registered / 0 issues; synthetic XBUTTON1 through the real private MouseHookCallback: down=1,
+  up=1 (both swallowed), Pressed=Context once; Ctrl+Mouse4 bound -> bare Mouse4 returns 0 (pass);
+  duplicate -> 1 registered + 1 issue; TryBeginMouseCapture/EndMouseCapture available; keyboard +
+  mouse coexist. Unit tests cover parser aliases/modifiers/TryFromMouseButton/duplicate validation.
 
 Notes:
 - Probes load the real published App assembly through reflection, use the real controls and event

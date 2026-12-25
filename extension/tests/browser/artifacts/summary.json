@@ -1,6 +1,6 @@
 {
-  "ranAt": "2026-12-22T14:19:24.040Z",
-  "edge": "Edg/159.0.4402.72",
+  "ranAt": "2026-12-25T03:02:23.303Z",
+  "edge": "Edg/159.0.4402.78",
   "extensionId": "hclbibnikmmnpaagoadccgigogpingke",
   "passed": 27,
   "failed": 0,
@@ -9,17 +9,17 @@
     {
       "name": "T0 fresh install: unconfigured state, empty badge, options page auto-opened",
       "ok": true,
-      "ms": 195
+      "ms": 156
     },
     {
       "name": "T1 options: invalid URL is rejected inline and nothing is stored",
       "ok": true,
-      "ms": 524
+      "ms": 526
     },
     {
       "name": "T2 options: save valid pairing URL → normalizes, stores, connects, hello + ready, badge ON",
       "ok": true,
-      "ms": 478
+      "ms": 474
     },
     {
       "name": "T2b options: save a different port → old socket closes, connects to new assistant; save back restores",
@@ -29,117 +29,117 @@
     {
       "name": "T3 popup: renders connected status, masked token, controls; screenshot saved",
       "ok": true,
-      "ms": 1624
+      "ms": 1615
     },
     {
       "name": "T4 no DeepSeek tab yet: prompt → ack → auto-open mock tab → native setter + Enter → sent (verbatim multi-line text)",
       "ok": true,
-      "ms": 1785
+      "ms": 1800
     },
     {
       "name": "T5 popup after send: last result 已发送; 打开 DeepSeek focuses the existing tab; screenshot",
       "ok": true,
-      "ms": 809
+      "ms": 751
     },
     {
       "name": "T4b protocol robustness: unknown type ignored; empty prompt → error result (no ack, no tab action)",
       "ok": true,
-      "ms": 347
+      "ms": 337
     },
     {
       "name": "T4c duplicate prompt id: re-ack + replay last result without touching the composer again",
       "ok": true,
-      "ms": 294
+      "ms": 297
     },
     {
       "name": "T6 busy-then-idle: one queued result, composer untouched while generating, then sent via Enter after idle",
       "ok": true,
-      "ms": 5370
+      "ms": 5380
     },
     {
       "name": "T7 busy-opaque: unlabeled square-icon stop control still detected as busy → queued once → sent via Enter",
       "ok": true,
-      "ms": 5374
+      "ms": 5381
     },
     {
       "name": "T8 contenteditable composer: execCommand insertText + explicit 发送 button click → sent, verified",
       "ok": true,
-      "ms": 279
+      "ms": 251
     },
     {
       "name": "T9 contenteditable composer with Enter-to-send: Enter keydown submits; no send-button click",
       "ok": true,
-      "ms": 283
+      "ms": 248
     },
     {
       "name": "T10 Enter inserts newline instead of sending → refill + click last unlabeled icon button (structural fallback) → sent",
       "ok": true,
-      "ms": 340
+      "ms": 344
     },
     {
       "name": "T11 disabled send button + existing draft → busy/queued → enabled → prompt replaces draft and sends via click",
       "ok": true,
-      "ms": 2795
+      "ms": 2828
     },
     {
       "name": "T11b generating + no stop label but send disabled: waits via disabled-send busy, queued once, sends after it enables, no Enter spam",
       "ok": true,
-      "ms": 5353
+      "ms": 5369
     },
     {
       "name": "T12 send has no effect: result error, prompt kept verbatim in composer, button clicked once, Enter retried sparingly, queued once",
       "ok": true,
-      "ms": 12911
+      "ms": 12845
     },
     {
       "name": "T13 login wall: error asks the user to log in manually; no input/click occurs",
       "ok": true,
-      "ms": 188
+      "ms": 184
     },
     {
       "name": "T14 captcha wall: error asks the user to complete verification manually; no input/click occurs",
       "ok": true,
-      "ms": 188
+      "ms": 186
     },
     {
       "name": "T15 popup: shows recent task error while connection stays 已连接; 清除 dismisses it; screenshot",
       "ok": true,
-      "ms": 3900
+      "ms": 220
     },
     {
       "name": "T16 multi-tab: active DeepSeek tab wins; after switching to a non-DeepSeek tab the last used DeepSeek tab wins; active A wins again when re-activated",
       "ok": true,
-      "ms": 3983
+      "ms": 4026
     },
     {
       "name": "T17 20 s ping → pong keepalive: ping frames observed, connection stays connected & badge ON",
       "ok": true,
-      "ms": 514
+      "ms": 515
     },
     {
       "name": "T18 auto-reconnect: abrupt socket drop → badge leaves ON → new hello/ready → badge ON again",
       "ok": true,
-      "ms": 698
+      "ms": 793
     },
     {
       "name": "T19 content script missing: reload extension with DeepSeek tab open → SW reconnects → prompt injected via chrome.scripting → sent",
       "ok": true,
-      "ms": 962
+      "ms": 952
     },
     {
       "name": "T20 no composer on page: waits up to 30 s then returns clear error, no crash, connection intact",
       "ok": true,
-      "ms": 30101
+      "ms": 30088
     },
     {
       "name": "T21 version mismatch: older extension shows reload hint + button; older helper tells user to upgrade; matching hides hint",
       "ok": true,
-      "ms": 4126
+      "ms": 4149
     },
     {
       "name": "T22 tray restart auto-reconnect: after backoff saturates and tray returns, popup auto-reconnects within 6 s without clicking 重新连接",
       "ok": true,
-      "ms": 9231
+      "ms": 9176
     }
   ]
 }

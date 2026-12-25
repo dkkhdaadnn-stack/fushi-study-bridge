@@ -237,15 +237,37 @@ Edge 加载的是安装目录/解压目录里的扩展副本；替换安装目�
   再在同一端口/令牌恢复，**不点任何按钮**，断言 6 秒内自动 `hello` 并回到「已连接」；0.4.6
   实测约 1.9 秒（0.4.5 探针约 26.9 秒）。隔离 Edge 套件 27 项。
 
+## 鼠标侧键全局快捷键（0.5.0）
+
+- 键盘热键仍走 `RegisterHotKey`；鼠标 `Mouse4`（XBUTTON1，后退侧键）/ `Mouse5`（XBUTTON2，前进侧键）
+  由 `HotkeyManager` 安装的 `WH_MOUSE_LL` 低级鼠标钩子处理。`HotkeySpec` 增加 `MouseButton`
+  （0=键盘，1/2=侧键）与 `IsMouse`，`HotkeyParser` 接受裸侧键或带任意修饰键的组合，并把
+  `XButton1/2`、`MouseBack/Forward`、`MouseSide1/2`、`SideButton1/2`、`侧键1/2` 规范化为
+  `Mouse4`/`Mouse5`；键盘热键「至少一个修饰键」规则不变。
+- 钩子按「侧键 + 当时确切修饰键」匹配（`Mouse4` 与 `Ctrl+Mouse4` 是两个不同绑定）；命中时吞掉
+  该次 XBUTTON 的 down 与 up（避免浏览器同时后退/前进），再 `PostMessage` 给隐藏热键窗口走原
+  `Pressed → StartTrigger`；未绑定侧键或不匹配的修饰键原样透传。重复侧键绑定在对话框和
+  `HotkeyManager.Apply` 双层拒绝；键盘与鼠标热键可共存。仅在有鼠标绑定或录制期间安装钩子，
+  无绑定时自动卸载。
+- 录制：`HotkeyEditorDialog` 开始录制时调用 `HotkeyManager.TryBeginMouseCapture`，钩子捕获下一次
+  XBUTTON1/2（含当时 Ctrl/Alt/Shift/Win）并优先于已绑定热键——只录入、不触发；取消/失焦/清空/
+  恢复默认/保存/关闭都会 `EndMouseCapture`。`HotkeyCaptureBox` 的键盘录制链路不变。
+- 验证：单元测试覆盖解析/别名/组合/录制 helper/重复校验（共 97 项：95 passed + 2 skipped）；固定
+  集成测试 `mouse-hotkey`（第 8 项）验证真实 `Apply` 注册、合成 XBUTTON1 调用真实钩子回调的吞键与
+  触发、裸 Mouse4 透传、重复拒绝与录制钩子可用；本地 `HotkeyMouseProbe` 用 `SendInput` 注入真实
+  XBUTTON1/2 + 第二个测试钩子观察透传，14/14 通过（含 Ctrl+Mouse4、录制 Mouse4 / Ctrl+Mouse5、
+  取消/关闭后行为）。详见 `bridge/README.md` §4.2/§13.4 与 `bridge/tests/integration-evidence.txt`。
+
 ## 测试与持续集成
 
 - **核心/单元测试**：`bridge/tests/FushiStudyBridge.Tests`（自包含运行器，零第三方依赖）；
-  非 LIVE 时 96 项（94 passed + 2 skipped）；LIVE 只读测试需要 Fushi 正在播放带字幕的视频。
+  非 LIVE 时 97 项（95 passed + 2 skipped）；LIVE 只读测试需要 Fushi 正在播放带字幕的视频。
 - **固定集成测试**：`bridge/tests/FushiStudyBridge.IntegrationTests`（WinForms + 真实
   `TrayApplicationContext`/WebSocket + 发布 exe/`FakeFushiCli`/`WM_HOTKEY`）：
   `version-compare` 版本比较；`chrome-border-color` 验证 DWM 边框色为 #F5F6FA 的 COLORREF
   而不是 `DWMWA_COLOR_NONE`；`header-edge-pixels` 渲染真实 `DialogHeaderPanel`，断言渐变首行/首列
-  不暗且与第二行/列同色（防 0.4.4 及以前的抗锯齿暗线回归）；`icon-assets` 检查 `extension/assets/icons` 与
+  不暗且与第二行/列同色（防 0.4.4 及以前的抗锯齿暗线回归）；`mouse-hotkey` 验证 Mouse4/Ctrl+Mouse5
+  注册、真实钩子回调吞 XBUTTON1 并触发、精确修饰键匹配、重复拒绝与录制捕获；`icon-assets` 检查 `extension/assets/icons` 与
   `TrayIconFactory.RenderBitmap` 逐像素一致；`version-mismatch-ui` 验证旧/同/新三种版本下的
   托盘状态行、tooltip、WARN 只提示一次；`popup-settings-save` 三轮真实保存与主/分类控件联动；
   `category-gates` 在发布 exe 上用 `WM_HOTKEY` 验证关闭发送结果/警告/错误/总开关时的跳过日志与

@@ -2,6 +2,22 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；日期使用本地日期。下载与校验和见 [Releases](https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases)。
 
+## [0.5.0] - 2026-12-25
+
+### 新功能：全局快捷键支持鼠标侧键（Mouse4 / Mouse5）
+
+- **支持范围**：键盘热键继续用 `RegisterHotKey`；鼠标的**后退侧键 = `Mouse4`（XBUTTON1）**、**前进侧键 = `Mouse5`（XBUTTON2）** 也可作为全局快捷键。两个动作可以分别绑定一个侧键，例如 `hotkey=Mouse4`、`hotkeyCurrent=Mouse5`；也可以搭配修饰键（`Ctrl+Mouse4`、`Alt+Shift+Mouse5` 等）。侧键**可单独使用**，不再强制要求修饰键（键盘热键仍至少需要一个 Ctrl / Alt / Shift / Win）。
+- **录制**：在「自定义快捷键」里点「录制…」后直接按鼠标侧键即可录成 `Mouse4` / `Mouse5`；按住 Ctrl/Alt/Shift 再按侧键则录成组合键。录制由 `HotkeyManager` 的全局低级鼠标钩子捕获，即使侧键已绑定热键，录制时也只录入、不触发动作。
+- **绑定后的行为**：`HotkeyManager` 安装 `WH_MOUSE_LL` 低级鼠标钩子，按「侧键 + 当前确切修饰键」匹配；命中时**同时吞掉按下与松开的 XBUTTON 事件**（避免在浏览器里同时触发后退/前进），并向隐藏热键窗口投递消息后走原有 `Pressed → StartTrigger` 路径；未绑定的侧键或无修饰键要求的场景原样透传，不干扰浏览器默认后退/前进。两个动作不能共用同一侧键组合（重复在对话框和 `Apply` 层都会被拒绝）；同一自定义热键配置中的 `Ctrl+Mouse4` 与裸 `Mouse4` 互不冲突、精确匹配。
+- **语法与别名**：`HotkeyParser.TryParse` 接受 `Mouse4` / `Mouse5` 以及 `XButton1` / `XButton2`、`MouseBack` / `MouseForward`、`MouseSide1` / `MouseSide2`、`SideButton1` / `SideButton2`、`侧键1` / `侧键2`，规范化为 `Mouse4` / `Mouse5`；支持 `Mouse4` 单独或 `Ctrl+Mouse4` 等任意修饰键组合。`HotkeySpec` 新增 `MouseButton` / `IsMouse`，`HotkeyParser.TryFromMouseButton` 供录制器使用；`HotkeySettingsValidator` 的重复校验对侧键同样生效。
+- **文档/界面**：快捷键窗口的副标题、默认状态行、录制中/已录制状态与「录制小贴士」均说明鼠标侧键（`Mouse4` 后退 / `Mouse5` 前进，可单独使用或搭配修饰键）；小贴士 3 行仍完整显示，状态行不压底栏（96 dpi `statusBottom=536 ≤ footerTop=550`；125 dpi `599 ≤ 708`）。
+- **回归/验证**：
+  - 核心单元测试新增 `Hotkey: mouse side buttons Mouse4/Mouse5 …`：裸侧键、组合键、别名、`TryFromMouseButton`、非法值、重复校验。
+  - 固定集成测试新增 `mouse-hotkey`（第 8 项）：真实 `HotkeyManager.Apply("Mouse4","Ctrl+Mouse5")` 注册成功；向真实私有 `MouseHookCallback` 传入合成的 XBUTTON1 按下/松开，验证两者均返回 1 被吞掉且 `Pressed=Context`；仅绑定 `Ctrl+Mouse4` 时裸 `Mouse4` 返回 0 透传；重复侧键被拒绝；`TryBeginMouseCapture` 可用；键盘+鼠标可共存。
+  - 本地真实输入探针 `HotkeyMouseProbe`（`SendInput` 注入 XBUTTON1/2；用第二个测试钩子观察是否透传）：**14 / 14** 通过——`Mouse4→Context`、`Mouse5→Current` 均被吞掉；`Ctrl+Mouse4` 命中而裸 `Mouse4` 透传；录制中按已绑定的 `Mouse4` 录成 `Mouse4` 且不触发动作；`Ctrl+Mouse5` 录制成功；对话框关闭后绑定仍生效；清空后侧键恢复透传；键盘+鼠标共存。探针还验证了 125% 对话框布局与截图。
+- **验证汇总**：核心/单元 **95 passed + 2 skipped**（共 97 项）；固定集成测试 **8 / 8**（12.4 秒）；联合端到端 **13 / 13**；扩展语法 25/25、单元 85/85、隔离 Edge 27/27、打包 46 条目 / 898,597 字节 / 解压逐文件一致 / `--fast` 26/26。扩展逻辑无改动，仅随版本号更新为 0.5.0。
+- **发布物**：exe `137,098,359` 字节，SHA-256 `99d13218a892e6cbecb2f9da4e3cc26a962d242639e342efed5266bbe73642a7`；扩展 zip `898,597` 字节，SHA-256 `5824359d7ef53a3306b53f32803edf5c2cf41f0c844d4c9fa6dafc5a51c878bb`；完整包与校验和见 Release 附件。
+
 ## [0.4.6] - 2026-12-22
 
 ### 修复：退出托盘再启动后，扩展长时间停在「正在重连」，必须手动点「重新连接」
@@ -261,7 +277,8 @@
 
 见 [bridge/README.md](bridge/README.md)、[extension/README.md](extension/README.md) 的详细说明。
 
-[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.4.6...HEAD
+[Unreleased]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.5.0
 [0.4.6]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.6
 [0.4.5]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.5
 [0.4.4]: https://github.com/dkkhdaadnn-stack/fushi-study-bridge/releases/tag/v0.4.4

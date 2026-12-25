@@ -14,6 +14,7 @@ internal static class HotkeyTests
         tests.Add(new TestCase("Hotkey: TryFromKeyCode round-trips captureable keys and rejects invalid input", CaptureKeyNames));
         tests.Add(new TestCase("Hotkey: settings validator canonicalizes, allows empty, rejects duplicates/invalid", SettingsValidator));
         tests.Add(new TestCase("Hotkey: single Ctrl/Alt/Shift plus key (incl. editing shortcuts) is accepted everywhere", SingleModifierCombos));
+        tests.Add(new TestCase("Hotkey: mouse side buttons Mouse4/Mouse5 — standalone, modifiers, aliases, capture helper and pair validation", MouseSideButtons));
     }
 
     private static async Task Defaults()
@@ -296,5 +297,83 @@ internal static class HotkeyTests
             Assert.Equal(c.Expected, context);
             Assert.Equal("Ctrl+Alt+Shift+F12", current);
         }
+    }
+
+    private static async Task MouseSideButtons()
+    {
+        await Task.CompletedTask;
+        // 鼠标后退/前进侧键：Mouse4=XBUTTON1，Mouse5=XBUTTON2；可单独使用，也可搭配修饰键。
+        Assert.True(HotkeyParser.TryParse("Mouse4", out var back, out var error));
+        Assert.Equal("", error);
+        Assert.NotNull(back);
+        Assert.True(back!.IsMouse);
+        Assert.Equal(HotkeyParser.MouseButtonBack, back.MouseButton);
+        Assert.Equal(0u, back.VirtualKey);
+        Assert.Equal(HotkeyModifiers.None, back.Modifiers);
+        Assert.Equal("Mouse4", back.KeyName);
+        Assert.Equal("Mouse4", back.CanonicalText);
+
+        Assert.True(HotkeyParser.TryParse("Mouse5", out var forward, out error));
+        Assert.Equal("", error);
+        Assert.True(forward!.IsMouse);
+        Assert.Equal(HotkeyParser.MouseButtonForward, forward.MouseButton);
+        Assert.Equal("Mouse5", forward.CanonicalText);
+        Assert.NotEqual(back, forward);
+
+        Assert.True(HotkeyParser.TryParse("ctrl + mouse4", out var ctrlBack, out error));
+        Assert.Equal("Ctrl+Mouse4", ctrlBack!.CanonicalText);
+        Assert.Equal(HotkeyModifiers.Control, ctrlBack.Modifiers);
+        Assert.True(ctrlBack.IsMouse);
+
+        Assert.True(HotkeyParser.TryParse("Alt+Shift+Mouse5", out var combo, out error));
+        Assert.Equal("Alt+Shift+Mouse5", combo!.CanonicalText);
+        Assert.Equal(HotkeyModifiers.Alt | HotkeyModifiers.Shift, combo.Modifiers);
+
+        // 常见别名都规范化为 Mouse4 / Mouse5。
+        foreach (var alias in new[] { "mouse4", "XButton1", "MouseBack", "MouseSide1", "SideButton1", "侧键1" })
+        {
+            Assert.True(HotkeyParser.TryParse(alias, out var spec, out var aliasError), alias + " → " + aliasError);
+            Assert.Equal(back, spec);
+        }
+
+        foreach (var alias in new[] { "mouse5", "XButton2", "MouseForward", "MouseSide2", "SideButton2", "侧键2" })
+        {
+            Assert.True(HotkeyParser.TryParse(alias, out var spec, out var aliasError), alias + " → " + aliasError);
+            Assert.Equal(forward, spec);
+        }
+
+        Assert.True(HotkeyParser.TryFromMouseButton(HotkeyModifiers.None, HotkeyParser.MouseButtonBack, out var recordedBack, out error));
+        Assert.Equal("Mouse4", recordedBack!.CanonicalText);
+        Assert.True(HotkeyParser.TryFromMouseButton(HotkeyModifiers.Control | HotkeyModifiers.Shift, HotkeyParser.MouseButtonForward, out var recordedForward, out error));
+        Assert.Equal("Ctrl+Shift+Mouse5", recordedForward!.CanonicalText);
+        Assert.True(recordedForward.IsMouse);
+
+        Assert.False(HotkeyParser.TryFromMouseButton(HotkeyModifiers.None, 0, out var badZero, out var badZeroError));
+        Assert.Null(badZero);
+        Assert.Contains("不支持", badZeroError);
+        Assert.False(HotkeyParser.TryFromMouseButton(HotkeyModifiers.Control, 3, out var bad3, out var bad3Error));
+        Assert.Null(bad3);
+        Assert.Contains("不支持", bad3Error);
+
+        foreach (var invalid in new[] { "Mouse6", "XButton3", "Mouse4+Ctrl", "Ctrl+Mouse4+Mouse5", "Ctrl+Mouse4+Shift", "Mouse4+" })
+        {
+            Assert.False(HotkeyParser.TryParse(invalid, out var bad, out var invalidError), invalid + " should be invalid");
+            Assert.Null(bad);
+            Assert.True(!string.IsNullOrWhiteSpace(invalidError));
+        }
+
+        // 两个动作不能共用同一个鼠标侧键（别名/大小写/空格规范化后比较）。
+        Assert.True(HotkeySettingsValidator.TryValidatePair("Mouse4", "Mouse5", out var context, out var current, out error));
+        Assert.Equal("Mouse4", context);
+        Assert.Equal("Mouse5", current);
+        Assert.Equal("", error);
+        Assert.True(HotkeySettingsValidator.TryValidatePair("mouse4", "Ctrl+Mouse5", out context, out current, out error));
+        Assert.Equal("Mouse4", context);
+        Assert.Equal("Ctrl+Mouse5", current);
+
+        Assert.False(HotkeySettingsValidator.TryValidatePair("Mouse4", " xbutton1 ", out _, out _, out error));
+        Assert.Contains("同一个快捷键", error);
+        Assert.False(HotkeySettingsValidator.TryValidatePair("ctrl+mouse4", "CTRL+MOUSE4", out _, out _, out error));
+        Assert.Contains("同一个快捷键", error);
     }
 }

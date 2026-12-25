@@ -426,7 +426,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         try
         {
-            using var dialog = new HotkeyEditorDialog(_settings.Hotkey, _settings.HotkeyCurrent);
+            using var dialog = new HotkeyEditorDialog(_settings.Hotkey, _settings.HotkeyCurrent, _hotkeys);
             if (dialog.ShowDialog() != DialogResult.OK)
             {
                 _logger.Debug("自定义快捷键对话框已取消。");

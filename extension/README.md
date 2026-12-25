@@ -1,4 +1,4 @@
-# Fushi Study Bridge — Edge / Chromium 扩展（v0.4.6）
+# Fushi Study Bridge — Edge / Chromium 扩展（v0.5.0）
 
 把 **Fushi 学习助手**通过热键生成的提示词，安全地送进你已经登录的
 `https://chat.deepseek.com` 对话输入框并自动发送。
@@ -6,16 +6,16 @@
 **不读取 Cookie / 密码，不做任何登录绕过，也不会在无人操作时自动发送内容**。
 
 - 清单版本：Manifest V3
-- 版本 / 协议：`0.4.6`（接口契约见仓库的 [`docs/protocol.md`](../docs/protocol.md)）
+- 版本 / 协议：`0.5.0`（接口契约见仓库的 [`docs/protocol.md`](../docs/protocol.md)）
 - 实测浏览器：Microsoft Edge **159.0.4402.72**（headless，独立临时 profile）
 - 最低声明版本：Chromium 116（推荐 120+；`chrome.alarms` 的 30 秒周期与 WebSocket 保活在较新版本更稳定）
-- 图标：弹窗、设置页、工具栏与扩展管理页统一使用与托盘助手相同的 **F 徽标**（深蓝圆底 + 金环 + 白色 F）；`assets/icons/icon16/32/48/128.png` 与 `icon-1024.png` 由 `bridge/tests/TrayIconExportProbe` 调用托盘同款 `TrayIconFactory.RenderBitmap` 同源导出（0.4.6 起）。
+- 图标：弹窗、设置页、工具栏与扩展管理页统一使用与托盘助手相同的 **F 徽标**（深蓝圆底 + 金环 + 白色 F）；`assets/icons/icon16/32/48/128.png` 与 `icon-1024.png` 由 `bridge/tests/TrayIconExportProbe` 调用托盘同款 `TrayIconFactory.RenderBitmap` 同源导出（0.4.2 起）。
 
 ---
 
 ## 1. 安装（解压加载到 Edge）
 
-1. 解压 `dist/fushi-study-bridge-extension-v0.4.6.zip`。
+1. 解压 `dist/fushi-study-bridge-extension-v0.5.0.zip`。
    zip 顶层是 **`fushi-study-bridge-extension/`** 文件夹，`manifest.json` 就在它里面。
 2. Edge 地址栏打开 `edge://extensions` → 打开左下角「开发人员模式」。
 3. 点击「加载解压缩的扩展」→ 选择解压出来的 `fushi-study-bridge-extension` 文件夹。
@@ -54,10 +54,10 @@ Popup 展示：连接状态与详情、令牌打码后的配对地址、待处�
 正在处理的提示词 / 排队数量、最近错误（可清除），以及「打开 DeepSeek」「重新连接」「设置」按钮。
 设置页展示同样的连接状态 + 使用说明 + 权限说明 + 故障排查。
 
-**版本不一致提示（0.4.6）**：助手与扩展的版本来自握手已有的 `hello.version` / `ready.version`（无新消息类型）。
+**版本不一致提示（0.4.3）**：助手与扩展的版本来自握手已有的 `hello.version` / `ready.version`（无新消息类型）。
 扩展弹窗与设置页在已连接且双方版本不同时显示黄色「版本不一致」提示条：
 
-- 扩展较旧（如扩展 `0.4.2`、助手 `0.4.6`）：说明哪个更旧，并显示「重新加载扩展」按钮（调用 `chrome.runtime.reload()`；重新加载后若仍提示，说明安装目录里的文件还是旧版，需要安装新版扩展包）。
+- 扩展较旧（如扩展 `0.4.2`、助手 `0.5.0`）：说明哪个更旧，并显示「重新加载扩展」按钮（调用 `chrome.runtime.reload()`；重新加载后若仍提示，说明安装目录里的文件还是旧版，需要安装新版扩展包）。
 - 扩展较新：提示安装新版托盘助手，不显示会误导的重新加载按钮。
 - 版本相同、尚未收到 `ready` 的版本或断开后：提示条自动隐藏。
 
@@ -81,7 +81,7 @@ Popup 展示：连接状态与详情、令牌打码后的配对地址、待处�
 
 | 方向 | 消息 | 行为 |
 | --- | --- | --- |
-| 扩展 → 助手 | `hello` `{type,version:"0.4.6"}` | WebSocket `open` 后第一帧 |
+| 扩展 → 助手 | `hello` `{type,version:"0.5.0"}` | WebSocket `open` 后第一帧 |
 | 扩展 → 助手 | `ping` `{type:"ping"}` | 每 20 秒；45 秒内没有任何入站帧则判定心跳超时并重连 |
 | 扩展 → 助手 | `ack` `{type:"ack",id,kind:"accepted"}` | 通过校验并进入处理队列后立刻发送（每个有效 prompt 一次；重复 id 会重新 ack） |
 | 扩展 → 助手 | `result` `{type,id,ok,state,detail}` | `sent` / `queued` / `error`；`ok` 由 `state` 推导，`detail` ≤240 字符 |
@@ -225,7 +225,7 @@ node tests/browser/run.mjs --fast   # 跳过 30 秒的“无输入框超时”�
   - T18：强制断开 socket → 角标离开 `ON`（观察到 `!`）→ 无人工操作下自动重连、新 `hello`、`ready`、`ON`；
   - T19：扩展 reload（旧内容脚本全部失效）→ SW 重连 → 向已打开的 DeepSeek 标签页 `chrome.scripting` 补注入 → 成功发送；
   - T20：页面始终没有输入框 → 等 30 秒后返回明确 `error`，连接不受影响（`--fast` 可跳过）。
-  - T21：版本不一致提示：mock 助手先报告 `99.0.0`（扩展 `0.4.6` 较旧）→ 弹窗/设置页出现黄条与「重新加载扩展」按钮并截图；再报告 `0.0.1`（助手较旧）→ 文案改为提示升级助手且隐藏重新加载按钮；恢复相同版本 → 黄条自动隐藏。
+  - T21：版本不一致提示：mock 助手先报告 `99.0.0`（扩展 `0.5.0` 较旧）→ 弹窗/设置页出现黄条与「重新加载扩展」按钮并截图；再报告 `0.0.1`（助手较旧）→ 文案改为提示升级助手且隐藏重新加载按钮；恢复相同版本 → 黄条自动隐藏。
   - T22：退出托盘再启动 → 自动重连：mock 助手停止并等重试退避累计到 `attempt≥6`，此时弹窗显示「未连接，自动重试中」；同一端口/令牌恢复助手后**不点击任何按钮**，弹窗在 6 秒内自动回到「已连接」（实测约 2 秒；0.4.5 实测约 26.9 秒）。
 
 **真实已登录 DeepSeek 实况验证（2026-12-20 12:33）**：在修复实机 DOM 的
@@ -294,7 +294,7 @@ extension/
 │  └─ browser/                # 隔离 Edge 端到端 harness + mock 页面/助手 + artifacts
 ├─ README.md
 ├─ package.json               # 仅脚本，无依赖
-└─ dist/fushi-study-bridge-extension-v0.4.6.zip   # 打包产物（顶层含 fushi-study-bridge-extension/）
+└─ dist/fushi-study-bridge-extension-v0.5.0.zip   # 打包产物（顶层含 fushi-study-bridge-extension/）
 ```
 
 ## 11. 打包
@@ -303,20 +303,20 @@ extension/
 node tools/package.mjs       # 或 npm run package
 ```
 
-生成 `dist/fushi-study-bridge-extension-v0.4.6.zip`，zip 内顶层目录为 **`fushi-study-bridge-extension/`**，
+生成 `dist/fushi-study-bridge-extension-v0.5.0.zip`，zip 内顶层目录为 **`fushi-study-bridge-extension/`**，
 其中直接包含 `manifest.json`（以及 README、测试、源码、截图证据）。解压后把该文件夹加载为“解压缩的扩展”即可。
 zip 不包含 `dist/` 自身与任何临时文件。
 
 ## 验证记录
 
-_（2026-12-22，Windows，Node v24.19.0，Microsoft Edge 159.0.4402.72；另见 `tests/browser/artifacts/summary.json`）_
+_（2026-12-25，Windows，Node v24.19.0，Microsoft Edge 159.0.4402.72；另见 `tests/browser/artifacts/summary.json`）_
 
 - 单元 / 契约 / 静态测试：`node --test "tests/*.test.js"` → **85 passed / 0 failed**
   （url 11、tabs 13、text 10、protocol 12、selectors 30、manifest 9）。
 - 语法检查：`node tests/check-syntax.mjs` → **25/25** 个 js/mjs 文件通过 `node --check`。
 - 浏览器端到端：`node tests/browser/run.mjs` → **27 passed / 0 failed**（Edge 159 独立临时 profile，
   CDP Fetch 拦截 + 本地 mock 页面 + 本地 mock 助手；含 20 秒 ping 观察、30 秒“无输入框”超时用例与托盘重启自动重连 T22）。
-- 打包后验证：`dist/fushi-study-bridge-extension-v0.4.6.zip`（46 个条目）解压到临时目录，逐文件 SHA-256 与源码比对
+- 打包后验证：`dist/fushi-study-bridge-extension-v0.5.0.zip`（46 个条目）解压到临时目录，逐文件 SHA-256 与源码比对
   （0 缺失 / 0 不一致）；再以解压出的文件夹为扩展目录运行 `node tests/browser/run.mjs --fast`
   → **26 passed / 0 failed**（`--fast` 跳过 30 秒的 T20 超时用例，T22 仍运行）。
 - 2026-12-20 12:33 实况验证：在真实已登录的 DeepSeek 标签页按 `Ctrl+Alt+G`，当前字幕提示词成功写入并
